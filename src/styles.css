@@ -396,30 +396,30 @@ body:has(.studio-main) { background-color: #272b2b; }
 .studio-main .zd-tabs { background-color: rgba(255, 255, 255, 0.05) !important; border-color: var(--n3-line) !important; }
 
 /* overlays rendered outside .studio-main (dialogs, palette) */
-[role="dialog"],
-[role="alertdialog"]:not([data-sonner-toast]) {
+body:has(.studio-main) [role="dialog"],
+body:has(.studio-main) [role="alertdialog"]:not([data-sonner-toast]) {
   background-color: #12292c !important;
   border: 1px solid var(--n3-line) !important;
   color: var(--n3-ink) !important;
 }
-[role="dialog"] h1, [role="dialog"] h2, [role="dialog"] h3,
-[role="dialog"] .text-primary-deep, [role="dialog"] .font-light { color: var(--n3-ink) !important; }
-[role="dialog"] .text-muted-foreground { color: var(--n3-muted) !important; }
-[role="dialog"] input, [role="dialog"] select, [role="dialog"] textarea {
+body:has(.studio-main) [role="dialog"] h1, body:has(.studio-main) [role="dialog"] h2, body:has(.studio-main) [role="dialog"] h3,
+body:has(.studio-main) [role="dialog"] .text-primary-deep, body:has(.studio-main) [role="dialog"] .font-light { color: var(--n3-ink) !important; }
+body:has(.studio-main) [role="dialog"] .text-muted-foreground { color: var(--n3-muted) !important; }
+body:has(.studio-main) [role="dialog"] input, body:has(.studio-main) [role="dialog"] select, body:has(.studio-main) [role="dialog"] textarea {
   background-color: rgba(255, 255, 255, 0.06) !important;
   border-color: var(--n3-line) !important;
   color: var(--n3-ink) !important;
 }
-[role="dialog"] select option { background-color: #123e42; color: #f5f1e8; }
-[role="dialog"] label { color: rgba(245, 241, 232, 0.78); }
-[cmdk-root] {
+body:has(.studio-main) [role="dialog"] select option { background-color: #123e42; color: #f5f1e8; }
+body:has(.studio-main) [role="dialog"] label { color: rgba(245, 241, 232, 0.78); }
+body:has(.studio-main) [cmdk-root] {
   background: #12292c !important;
   border-color: var(--n3-line) !important;
   color: var(--n3-ink);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6) !important;
 }
-[cmdk-item][data-selected="true"] { background: rgba(255, 255, 255, 0.1) !important; }
-[cmdk-group-heading] { color: rgba(245, 241, 232, 0.5) !important; }
+body:has(.studio-main) [cmdk-item][data-selected="true"] { background: rgba(255, 255, 255, 0.1) !important; }
+body:has(.studio-main) [cmdk-group-heading] { color: rgba(245, 241, 232, 0.5) !important; }
 
 /* scrollbars on dark */
 .studio-main .dash-underline { height: 4px; width: 110px; border-radius: 999px; background: linear-gradient(90deg, #dce9e5, rgba(183, 194, 196, 0.18)); }
@@ -512,14 +512,14 @@ body:has(.studio-main) { background-color: #272b2b; }
    Portal + auth sit outside .studio-main and keep the light values.
    ========================================================================= */
 .studio-main,
-[role="dialog"],
-[role="alertdialog"],
-[role="listbox"],
-[role="menu"],
-[role="menubar"],
-[cmdk-root],
-[data-radix-popper-content-wrapper],
-[data-sonner-toast] {
+body:has(.studio-main) [role="dialog"],
+body:has(.studio-main) [role="alertdialog"],
+body:has(.studio-main) [role="listbox"],
+body:has(.studio-main) [role="menu"],
+body:has(.studio-main) [role="menubar"],
+body:has(.studio-main) [cmdk-root],
+body:has(.studio-main) [data-radix-popper-content-wrapper],
+body:has(.studio-main) [data-sonner-toast] {
   --background: #113134;
   --cream: rgba(255, 255, 255, 0.045);
   --foreground: #f5f1e8;
