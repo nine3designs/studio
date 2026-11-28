@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { invoiceTotals, LOGO_WORDMARK_LIGHT_URL, money, type LineItem } from "@/lib/format";
 
 export type InvoiceDoc = {
@@ -25,12 +26,13 @@ function dmy(d?: string | null) {
   return `${p(x.getDate())}/${p(x.getMonth() + 1)}/${String(x.getFullYear()).slice(2)}`;
 }
 
-export function InvoiceDocument({ inv }: { inv: InvoiceDoc }) {
+export function InvoiceDocument({ inv, ref }: { inv: InvoiceDoc; ref?: Ref<HTMLDivElement> }) {
   const t = invoiceTotals(inv.items, inv.tax_rate);
   const isQuote = inv.status.startsWith("quote");
   const docLabel = isQuote ? "QUOTE" : "INVOICE";
   return (
     <div
+      ref={ref}
       className="invoice-doc relative mx-auto w-full max-w-[820px] overflow-hidden bg-white shadow-sm"
       style={{ fontFamily: "'Montserrat', sans-serif", color: PETROL, minHeight: 1120 }}
     >

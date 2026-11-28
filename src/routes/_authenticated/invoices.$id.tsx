@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { InvoiceDocument } from "@/components/InvoiceDocument";
 import { logActivity, useRemove, useRows, useSave } from "@/lib/db";
 import type { LineItem } from "@/lib/format";
+import { downloadElementAsPdf } from "@/lib/pdf";
 
 export const Route = createFileRoute("/_authenticated/invoices/$id")({
   head: () => ({ meta: [{ title: "Invoice · Nine3 Studio" }] }),
@@ -25,6 +27,8 @@ function InvoiceEditor() {
   const navigate = useNavigate();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [v, setV] = useState<any>(null);
+  const docRef = useRef<HTMLDivElement | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
   useEffect(() => { if (inv) setV(inv); }, [inv]);
   useEffect(() => { if (v?.number) document.title = `Nine3 ${v.status?.startsWith("quote") ? "quote" : "invoice"} ${v.number}`; }, [v?.number]);
   const isQuote = !!v?.status?.startsWith("quote");
@@ -42,12 +46,28 @@ function InvoiceEditor() {
     if (extra["status"] && client_id) await logActivity(client_id, `${isQuote ? "Quote" : "Invoice"} ${number} marked ${extra["status"].replace("quote_", "")}`);
   }
 
+  async function downloadPdf() {
+    if (!docRef.current) return;
+    setPdfBusy(true);
+    try {
+      const name = `${isQuote ? "Nine3-Quote" : "Nine3-Invoice"}-${v.number}`;
+      await downloadElementAsPdf(docRef.current, name, { widthPx: 820 });
+      toast.success("PDF saved to your downloads");
+    } catch (err) {
+      console.error(err);
+      toast.error("Couldn't build the PDF · opening print instead");
+      window.print();
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
   return (
     <div>
       <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link to="/invoices" className="text-xs text-muted-foreground hover:text-primary-soft">← All invoices</Link>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => window.print()}><Download className="h-4 w-4" /> Download PDF</Button>
+          <Button variant="outline" disabled={pdfBusy} onClick={downloadPdf}><Download className="h-4 w-4" /> {pdfBusy ? "Preparing PDF…" : "Download PDF"}</Button>
           {isQuote ? (
             <>
               {v.status === "quote_draft" && <Button variant="outline" onClick={() => persist({ status: "quote_sent" })}>Mark sent</Button>}
@@ -90,7 +110,7 @@ function InvoiceEditor() {
           </div>
           <div className="space-y-1.5"><Label>Notes / payment details</Label><Textarea value={v.notes ?? ""} onChange={(e) => setV({ ...v, notes: e.target.value })} /></div>
         </section>
-        <InvoiceDocument inv={{ ...v, items, client }} />
+        <InvoiceDocument ref={docRef} inv={{ ...v, items, client }} />
       </div>
     </div>
   );

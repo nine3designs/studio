@@ -1,0 +1,190 @@
+/**
+ * One-click "Download PDF".
+ *
+ * Rasterises a DOM node into a real A4 PDF file and saves it straight to the
+ * browser downloads folder, so there is no print dialog to wade through.
+ * The two libraries it needs (html2canvas-pro + jsPDF, ~570 KB) are pulled
+ * from a CDN the first time the button is used, then cached for the session.
+ */
+
+type H2C = (el: HTMLElement, opts?: Record<string, unknown>) => Promise<HTMLCanvasElement>;
+type Libs = { h2c: H2C; JsPdf: new (o?: Record<string, unknown>) => any };
+
+const SOURCES = [
+  {
+    h2c: "https://cdn.jsdelivr.net/npm/html2canvas-pro@1.5.8/dist/html2canvas-pro.min.js",
+    jspdf: "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
+  },
+  {
+    h2c: "https://unpkg.com/html2canvas-pro@1.5.8/dist/html2canvas-pro.min.js",
+    jspdf: "https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js",
+  },
+];
+
+const pending = new Map<string, Promise<void>>();
+
+function loadScript(src: string): Promise<void> {
+  const cached = pending.get(src);
+  if (cached) return cached;
+  const p = new Promise<void>((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.async = true;
+    s.crossOrigin = "anonymous";
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error(`Could not load ${src}`));
+    document.head.appendChild(s);
+  });
+  pending.set(src, p);
+  return p;
+}
+
+async function ensureLibs(): Promise<Libs> {
+  const w = window as any;
+  if (w.html2canvas && w.jspdf?.jsPDF) return { h2c: w.html2canvas, JsPdf: w.jspdf.jsPDF };
+  for (const src of SOURCES) {
+    try {
+      if (!w.html2canvas) await loadScript(src.h2c);
+      if (!w.jspdf?.jsPDF) await loadScript(src.jspdf);
+      if (w.html2canvas && w.jspdf?.jsPDF) return { h2c: w.html2canvas, JsPdf: w.jspdf.jsPDF };
+    } catch {
+      /* try the next CDN */
+    }
+  }
+  throw new Error("PDF libraries unavailable");
+}
+
+/** Canvas is the easiest way to turn oklch()/lab()/color-mix() into plain rgb(). */
+function toRgb(ctx: CanvasRenderingContext2D, value: string): string {
+  if (!value) return value;
+  if (!/oklch|oklab|lab\(|lch\(|color\(|color-mix|hwb|light-dark/i.test(value)) return value;
+  const prev = ctx.fillStyle;
+  try {
+    ctx.fillStyle = "#000000";
+    ctx.fillStyle = value;
+    const out = ctx.fillStyle as string;
+    ctx.fillStyle = prev;
+    return out;
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * html2canvas can't paint clip-path, and Tailwind v4 emits modern colour
+ * functions it may not recognise, so flatten both before the snapshot.
+ */
+function tidyClone(doc: Document) {
+  const ctx = doc.createElement("canvas").getContext("2d");
+  if (!ctx) return;
+  doc.querySelectorAll<HTMLElement>("*").forEach((node) => {
+    const style = node.style;
+    if (!style) return;
+    try {
+      const cs = doc.defaultView?.getComputedStyle(node);
+      if (cs) {
+        style.color = toRgb(ctx, cs.color);
+        if (cs.backgroundImage === "none") style.backgroundColor = toRgb(ctx, cs.backgroundColor);
+        if (cs.borderTopColor !== cs.borderBottomColor || cs.borderTopColor !== cs.borderLeftColor) {
+          style.borderTopColor = toRgb(ctx, cs.borderTopColor);
+          style.borderRightColor = toRgb(ctx, cs.borderRightColor);
+          style.borderBottomColor = toRgb(ctx, cs.borderBottomColor);
+          style.borderLeftColor = toRgb(ctx, cs.borderLeftColor);
+        } else {
+          style.borderColor = toRgb(ctx, cs.borderTopColor);
+        }
+        if (cs.textDecorationColor) style.textDecorationColor = toRgb(ctx, cs.textDecorationColor);
+      }
+      const clip = style.clipPath;
+      if (clip) {
+        const flat = clip.replace(/\s+/g, " ").trim();
+        style.clipPath = "none";
+        (style as any).webkitClipPath = "none";
+        // our invoice template's angled corner: polygon(0 0, 100% 0, 100% 100%)
+        if (flat === "polygon(0 0, 100% 0, 100% 100%)") {
+          const bg = style.backgroundColor || "#174B50";
+          style.backgroundImage = `linear-gradient(to bottom left, ${bg} 50%, rgba(0,0,0,0) 50%)`;
+        }
+      }
+    } catch {
+      /* keep going · one odd node shouldn't kill the export */
+    }
+  });
+}
+
+function safeName(name: string) {
+  return name.replace(/[^\w.\-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+}
+
+/** Build a multi-page A4 PDF from a rendered canvas. */
+function canvasToPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: string) {
+  const PAGE_W = 210;
+  const PAGE_H = 297;
+  const pdf = new JsPdf({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+  const mmPerPx = PAGE_W / canvas.width;
+  const slicePx = Math.max(1, Math.floor(PAGE_H / mmPerPx));
+  let y = 0;
+  let page = 0;
+  while (y < canvas.height) {
+    const h = Math.min(slicePx, canvas.height - y);
+    const slice = document.createElement("canvas");
+    slice.width = canvas.width;
+    slice.height = h;
+    const ctx = slice.getContext("2d");
+    if (!ctx) break;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, slice.width, h);
+    ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+    if (page > 0) pdf.addPage();
+    pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, PAGE_W, h * mmPerPx);
+    y += h;
+    page += 1;
+  }
+  pdf.setProperties({ title: filename.replace(/\.pdf$/i, "") });
+  pdf.save(filename);
+  return page;
+}
+
+export type PdfExportOptions = {
+  /** Render the document at this CSS width (keeps desktop layout on small screens). */
+  widthPx?: number;
+  /** Extra pixel ratio for sharper output. */
+  scale?: number;
+};
+
+export async function downloadElementAsPdf(el: HTMLElement, filename: string, opts: PdfExportOptions = {}) {
+  const { h2c, JsPdf } = await ensureLibs();
+  try {
+    await (document as any).fonts?.ready;
+  } catch {
+    /* fonts not critical */
+  }
+
+  const marker = "data-pdf-capture";
+  el.setAttribute(marker, "1");
+  let canvas: HTMLCanvasElement;
+  try {
+    const baseScale = opts.scale ?? Math.min(3, Math.max(2, 1640 / Math.max(320, el.offsetWidth)));
+    canvas = await h2c(el, {
+      scale: baseScale,
+      backgroundColor: "#ffffff",
+      useCORS: true,
+      allowTaint: false,
+      logging: false,
+      onclone: (doc: Document) => {
+        const target = doc.querySelector<HTMLElement>(`[${marker}]`);
+        if (target && opts.widthPx) {
+          target.style.width = `${opts.widthPx}px`;
+          target.style.minWidth = `${opts.widthPx}px`;
+          target.style.maxWidth = "none";
+        }
+        tidyClone(doc);
+      },
+    });
+  } finally {
+    el.removeAttribute(marker);
+  }
+
+  const name = /\.pdf$/i.test(filename) ? filename : `${filename}.pdf`;
+  canvasToPdf(JsPdf, canvas, safeName(name));
+}

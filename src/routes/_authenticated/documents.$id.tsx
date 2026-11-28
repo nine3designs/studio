@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { DocumentSheet, applyFills, collectFields, stripEmoji } from "@/componen
 import { ProposalDocument } from "@/components/ProposalDocument";
 import { useRows } from "@/lib/db";
 import { invoiceTotals, money, type LineItem } from "@/lib/format";
+import { downloadElementAsPdf } from "@/lib/pdf";
 
 export const Route = createFileRoute("/_authenticated/documents/$id")({
   head: () => ({ meta: [{ title: "Document · Nine3 Studio" }] }),
@@ -27,6 +28,8 @@ function DocViewer() {
   const clients = useRows("clients", { order: "name", asc: true }).data ?? [];
   const [fills, setFills] = useState<Record<string, string>>({});
   const [autoDone, setAutoDone] = useState(false);
+  const docRef = useRef<HTMLDivElement | null>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
 
   const doc: any = tpl ?? prop;
   const fields = useMemo(() => (doc ? collectFields(doc.body ?? "") : []), [doc?.id, doc?.body]);
@@ -70,6 +73,23 @@ function DocViewer() {
 
   if (!doc) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
+  async function downloadPdf() {
+    if (!docRef.current) return;
+    setPdfBusy(true);
+    try {
+      const who = fills["Business Name"] || fills["Client Name"] || autoClient?.company || autoClient?.name || "";
+      const kind = prop ? (prop.kind === "contract" ? "Contract" : "Proposal") : "Document";
+      await downloadElementAsPdf(docRef.current, `Nine3-${kind}${who ? `-${who}` : ""}`, { widthPx: 820 });
+      toast.success("PDF saved to your downloads");
+    } catch (err) {
+      console.error(err);
+      toast.error("Couldn't build the PDF · opening print instead");
+      window.print();
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
   const filled = applyFills(doc.body ?? "", fills);
   const isBranded = doc.kind === "proposal" || doc.kind === "contract";
   const meta = {
@@ -89,7 +109,7 @@ function DocViewer() {
       <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link to="/proposals" className="text-xs text-muted-foreground hover:text-primary-soft">← Proposals & Contracts</Link>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => window.print()}><Download className="h-4 w-4" /> Download PDF</Button>
+          <Button variant="outline" disabled={pdfBusy} onClick={downloadPdf}><Download className="h-4 w-4" /> {pdfBusy ? "Preparing PDF…" : "Download PDF"}</Button>
           <Button
             variant="outline"
             onClick={() => {
@@ -140,9 +160,9 @@ function DocViewer() {
               />
             </div>
           ))}
-          <p className="text-xs text-muted-foreground">Answers are remembered on this device. Pick "Save as PDF" in the print dialog to download.</p>
+          <p className="text-xs text-muted-foreground">Answers are remembered on this device. "Download PDF" saves the file straight to your downloads folder.</p>
         </section>
-        {isBranded ? <ProposalDocument meta={meta} body={filled} /> : <DocumentSheet kind={doc.kind} name={doc.name ?? doc.title} body={filled} preparedFor={fills["Client Name"]} />}
+        {isBranded ? <ProposalDocument ref={docRef} meta={meta} body={filled} /> : <DocumentSheet ref={docRef} kind={doc.kind} name={doc.name ?? doc.title} body={filled} preparedFor={fills["Client Name"]} />}
       </div>
     </div>
   );

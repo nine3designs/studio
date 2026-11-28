@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, type Ref } from "react";
 import { LOGO_WORDMARK_LIGHT_URL } from "@/lib/format";
 
 const KIND_LABEL: Record<string, string> = {
@@ -171,10 +171,23 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
   );
 }
 
-export function DocumentSheet({ kind, name, body, preparedFor }: { kind: string; name: string; body: string; preparedFor?: string }) {
+export function DocumentSheet({
+  kind,
+  name,
+  body,
+  preparedFor,
+  ref,
+}: {
+  kind: string;
+  name: string;
+  body: string;
+  preparedFor?: string;
+  ref?: Ref<HTMLDivElement>;
+}) {
   const label = KIND_LABEL[kind] ?? "Document";
   return (
     <div
+      ref={ref}
       className="print-area doc-sheet rounded-md border bg-card p-8 shadow-sm md:p-12"
       style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
     >

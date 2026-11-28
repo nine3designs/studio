@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { LOGO_WORDMARK_PETROL_URL } from "@/lib/format";
 import { parseBlocks, Blocks } from "@/components/DocumentSheet";
 
@@ -20,11 +21,12 @@ const PETROL = "#174B50";
 // client email + name + business on the left, Nine3 wordmark on the right,
 // big document title, CLIENT / PROJECT / AGREEMENT DATE info grid, body
 // sections, price line, dual signature blocks and contact footer.
-export function ProposalDocument({ meta, body }: { meta: DocMeta; body: string }) {
+export function ProposalDocument({ meta, body, ref }: { meta: DocMeta; body: string; ref?: Ref<HTMLDivElement> }) {
   const label = meta.kind === "contract" ? "CONTRACT" : "PROPOSAL";
   const sigLine = <span className="mt-10 block border-t border-[#131717]/50" style={{ width: "11rem" }} />;
   return (
     <div
+      ref={ref}
       className="print-area doc-sheet proposal-doc relative mx-auto w-full max-w-[820px] overflow-hidden bg-white px-10 py-10 shadow-sm md:px-14"
       style={{ color: INK, fontFamily: "'Montserrat', sans-serif", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
     >
