@@ -14,7 +14,7 @@ export function PageHeader({ eyebrow, title, subtitle, action }: { eyebrow?: str
         {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
         <h1 className="font-heading text-3xl font-bold tracking-tight text-[#F5F1E8] md:text-4xl">{title}</h1>
         <div className="dash-underline mt-2" />
-        {subtitle && <p className="mt-2.5 text-sm text-[#F5F1E8]/55">{subtitle}</p>}
+        {subtitle && <p className="mt-2.5 text-sm text-[#F5F1E8]/70">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -126,7 +126,7 @@ export function StatCard({ label, value, hint }: { label: string; value: ReactNo
     <div className="zd-card relative rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur transition-colors hover:border-white/20 hover:bg-white/[0.09]">
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B7C2C4]">{label}</p>
       <p className="mt-3 font-heading text-3xl font-bold tabular-nums tracking-tight text-[#F5F1E8]">{value}</p>
-      {hint && <p className="mt-1 text-xs text-[#F5F1E8]/55">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-[#F5F1E8]/70">{hint}</p>}
     </div>
   );
 }
@@ -154,8 +154,8 @@ export function IconStat({
         <Icon className="h-5 w-5" />
       </span>
       <p className="mt-4 font-heading text-3xl font-bold tabular-nums tracking-tight text-[#F5F1E8]">{value}</p>
-      <p className="mt-1 text-xs font-medium text-[#F5F1E8]/55">{label}</p>
-      {hint && <p className="mt-0.5 text-[11px] text-[#F5F1E8]/40">{hint}</p>}
+      <p className="mt-1 text-xs font-medium text-[#F5F1E8]/70">{label}</p>
+      {hint && <p className="mt-0.5 text-[11px] text-[#F5F1E8]/58">{hint}</p>}
     </div>
   );
 }

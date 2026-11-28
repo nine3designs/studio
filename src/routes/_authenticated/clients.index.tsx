@@ -58,10 +58,10 @@ function Clients() {
         <div className="mb-5 flex items-center justify-between gap-3">
           <div className="zd-tabs inline-flex rounded-full border border-white/10 bg-white/[0.05] p-1">
             {[["active", "Active"], ["archived", "Archived"], ["all", "All"]].map(([v, l]) => (
-              <button key={v as string} type="button" onClick={() => setFilter(v as string)} className={`zd-tab rounded-full px-4 py-1.5 text-xs font-semibold transition ${filter === v ? "bg-[#B7C2C4]/20 text-[#F5F1E8] shadow-sm" : "text-[#F5F1E8]/55 hover:text-[#F5F1E8]"}`}>{l}</button>
+              <button key={v as string} type="button" onClick={() => setFilter(v as string)} className={`zd-tab rounded-full px-4 py-1.5 text-xs font-semibold transition ${filter === v ? "bg-[#B7C2C4]/20 text-[#F5F1E8] shadow-sm" : "text-[#F5F1E8]/70 hover:text-[#F5F1E8]"}`}>{l}</button>
             ))}
           </div>
-          <span className="text-xs font-medium text-[#F5F1E8]/45">{shown.length} shown</span>
+          <span className="text-xs font-medium text-[#F5F1E8]/62">{shown.length} shown</span>
         </div>
         {shown.length === 0 ? <Empty>Nothing in this view.</Empty> : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -73,9 +73,9 @@ function Clients() {
                     <Link to="/clients/$id" params={{ id: c.id }} className="block truncate font-heading text-[15px] font-semibold text-[#F5F1E8] underline-offset-4 hover:underline">
                       {c.name}
                     </Link>
-                    <p className="truncate text-xs text-[#F5F1E8]/50">{c.company || c.email || "No company set"}</p>
+                    <p className="truncate text-xs text-[#F5F1E8]/65">{c.company || c.email || "No company set"}</p>
                   </div>
-                  <Link to="/clients/$id" params={{ id: c.id }} aria-label={`Open ${c.name}`} className="shrink-0 rounded-lg p-1 text-[#F5F1E8]/25 transition group-hover:text-[#B7C2C4]">
+                  <Link to="/clients/$id" params={{ id: c.id }} aria-label={`Open ${c.name}`} className="shrink-0 rounded-lg p-1 text-[#F5F1E8]/50 transition group-hover:text-[#B7C2C4]">
                     <ArrowUpRight className="h-4 w-4" />
                   </Link>
                 </div>

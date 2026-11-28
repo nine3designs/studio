@@ -67,13 +67,13 @@ function Tasks() {
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className={`text-sm font-semibold ${done ? "text-[#F5F1E8]/40 line-through" : "text-[#F5F1E8]"}`}>{t.title}</p>
+            <p className={`text-sm font-semibold ${done ? "text-[#F5F1E8]/58 line-through" : "text-[#F5F1E8]"}`}>{t.title}</p>
             {t.priority === "high" && !done && (
               <span className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide" style={{ background: `${AMBER}22`, color: AMBER }}>Urgent</span>
             )}
           </div>
-          {t.notes && <p className="mt-1 line-clamp-2 text-xs text-[#F5F1E8]/45">{t.notes}</p>}
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#F5F1E8]/40">
+          {t.notes && <p className="mt-1 line-clamp-2 text-xs text-[#F5F1E8]/62">{t.notes}</p>}
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#F5F1E8]/58">
             {[t.projects?.name, t.clients?.name].filter(Boolean).map((n: string) => (
               <span key={n} className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 font-medium text-[#F5F1E8]/60">{n}</span>
             ))}
@@ -82,13 +82,13 @@ function Tasks() {
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <select
-            className="h-7 rounded-lg border-0 bg-transparent px-1 text-[11px] text-[#F5F1E8]/40 opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100"
+            className="h-7 rounded-lg border-0 bg-transparent px-1 text-[11px] text-[#F5F1E8]/58 opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100"
             value={t.status}
             onChange={(e) => save.mutate({ id: t.id, status: e.target.value })}
           >
             {columns.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </select>
-          <button onClick={() => remove.mutate(t.id)} className="rounded-lg p-1.5 text-[#F5F1E8]/25 opacity-0 transition hover:bg-white/10 hover:text-[#F2907F] group-hover:opacity-100">
+          <button onClick={() => remove.mutate(t.id)} className="rounded-lg p-1.5 text-[#F5F1E8]/50 opacity-0 transition hover:bg-white/10 hover:text-[#F2907F] group-hover:opacity-100">
             <Trash2 className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -161,12 +161,12 @@ function Tasks() {
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B7C2C4]">Assigned to you</p>
-                <p className="mt-1 text-xs text-[#F5F1E8]/45">Tick a task to mark it complete.</p>
+                <p className="mt-1 text-xs text-[#F5F1E8]/62">Tick a task to mark it complete.</p>
               </div>
               <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-[#F5F1E8]/70">{openTasks.length}</span>
             </div>
             {openTasks.length === 0
-              ? <div className="rounded-xl border border-dashed border-white/15 p-8 text-center text-sm text-[#F5F1E8]/50">All clear · nothing open.</div>
+              ? <div className="rounded-xl border border-dashed border-white/15 p-8 text-center text-sm text-[#F5F1E8]/65">All clear · nothing open.</div>
               : <div className="space-y-2">{openTasks.map((t) => <Row key={t.id} t={t} />)}</div>}
           </section>
 
@@ -179,7 +179,7 @@ function Tasks() {
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/15 px-6 py-14 text-center">
                 <CheckCircle2 className="h-8 w-8" style={{ color: GREEN }} />
                 <p className="mt-3 text-sm font-semibold text-[#F5F1E8]">Nothing urgent · good news.</p>
-                <p className="mt-1 text-xs text-[#F5F1E8]/45">Flag a task as urgent and it lands here.</p>
+                <p className="mt-1 text-xs text-[#F5F1E8]/62">Flag a task as urgent and it lands here.</p>
               </div>
             ) : <div className="space-y-2">{urgent.map((t) => <Row key={t.id} t={t} />)}</div>}
           </section>

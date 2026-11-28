@@ -26,7 +26,7 @@ function Stat({ label, value, icon: Icon, to, hint, tint = "#B7C2C4" }: { label:
       <span className="flex h-12 w-12 items-center justify-center rounded-2xl" style={{ background: `${tint}22`, color: tint }}><Icon className="h-5 w-5" /></span>
       <span className="mt-6 block font-heading text-3xl font-bold tabular-nums tracking-tight text-[#F5F1E8] md:text-4xl">{value}</span>
       <span className="mt-1.5 block text-sm font-medium text-[#F5F1E8]/65">{label}</span>
-      {hint && <span className="mt-0.5 block text-[11px] text-[#F5F1E8]/40">{hint}</span>}
+      {hint && <span className="mt-0.5 block text-[11px] text-[#F5F1E8]/58">{hint}</span>}
     </>
   );
   const cls = "group relative block rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.09]";
@@ -85,7 +85,7 @@ function Dashboard() {
       <header className="relative mb-7 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-heading text-3xl font-bold tracking-tight text-[#F5F1E8] md:text-[2.7rem]">Your Studio Dashboard</h1>
-          <p className="mt-1.5 text-sm text-[#F5F1E8]/55">Welcome back · {now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
+          <p className="mt-1.5 text-sm text-[#F5F1E8]/70">Welcome back · {now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
         <div className="flex items-center gap-2">
           <Link to="/tasks" className="rounded-full border border-white/12 bg-white/[0.07] px-4 py-2 text-sm font-semibold text-[#F5F1E8]/85 transition-colors hover:bg-white/[0.12] hover:text-[#F5F1E8]">All tasks</Link>
@@ -107,7 +107,7 @@ function Dashboard() {
             <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#F5F1E8]/70">{showProjects.length}</span>
           </div>
           {showProjects.length === 0 ? (
-            <p className="py-10 text-center text-sm text-[#F5F1E8]/45">No projects yet.</p>
+            <p className="py-10 text-center text-sm text-[#F5F1E8]/62">No projects yet.</p>
           ) : (
             <ul className="space-y-2">
               {showProjects.map((p) => (
@@ -116,7 +116,7 @@ function Dashboard() {
                     <Link to="/projects" className="min-w-0 truncate text-sm font-semibold text-[#F5F1E8] underline-offset-4 hover:underline">{p.name}</Link>
                     <StatusBadge status={p.status} />
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#F5F1E8]/45">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#F5F1E8]/62">
                     <span className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 font-medium text-[#F5F1E8]/60">{p.clients?.name ?? "No client"}</span>
                     {p.due_date && <span>Due {fmtDate(p.due_date)}</span>}
                   </div>
@@ -134,11 +134,11 @@ function Dashboard() {
           </div>
           <div className="mb-3 flex w-full rounded-full border border-white/10 bg-white/[0.05] p-1">
             {[["upcoming", `Upcoming (${pending.filter((t) => !(t.due_date && t.due_date < today)).length})`], ["overdue", `Overdue (${overdue.length})`], ["completed", "Completed"]].map(([v, l]) => (
-              <button key={v as string} type="button" onClick={() => setTlTab(v as string)} className={`flex-1 whitespace-nowrap rounded-full px-1.5 py-1.5 text-[10px] font-semibold transition ${tlTab === v ? "bg-[#123E42] text-[#F5F1E8] shadow-sm" : "text-[#F5F1E8]/55 hover:text-[#F5F1E8]"}`}>{l}</button>
+              <button key={v as string} type="button" onClick={() => setTlTab(v as string)} className={`flex-1 whitespace-nowrap rounded-full px-1.5 py-1.5 text-[10px] font-semibold transition ${tlTab === v ? "bg-[#123E42] text-[#F5F1E8] shadow-sm" : "text-[#F5F1E8]/70 hover:text-[#F5F1E8]"}`}>{l}</button>
             ))}
           </div>
           {tlRows.length === 0 ? (
-            <p className="py-10 text-center text-sm text-[#F5F1E8]/45">{tlEmpty}</p>
+            <p className="py-10 text-center text-sm text-[#F5F1E8]/62">{tlEmpty}</p>
           ) : (
             <ul className="space-y-2">
               {tlRows.map((t) => (
@@ -146,15 +146,15 @@ function Dashboard() {
                   {tlTab !== "completed" ? (
                     <button type="button" aria-label="Mark done" onClick={() => taskSave.mutate({ id: t.id, status: "done" })} className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition" style={{ borderColor: "rgba(183,194,196,.45)" }}><Check className="h-3 w-3 text-[#B7C2C4]" /></button>
                   ) : <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#7AD3A5]"><Check className="h-3 w-3 text-[#123E42]" strokeWidth={3} /></span>}
-                  <span className={`min-w-0 flex-1 truncate text-sm font-medium ${tlTab === "completed" ? "text-[#F5F1E8]/40 line-through" : "text-[#F5F1E8]"}`}>{t.title}</span>
-                  <span className="shrink-0 text-[11px] text-[#F5F1E8]/40">{t.due_date ? fmtDate(t.due_date) : ""}</span>
+                  <span className={`min-w-0 flex-1 truncate text-sm font-medium ${tlTab === "completed" ? "text-[#F5F1E8]/58 line-through" : "text-[#F5F1E8]"}`}>{t.title}</span>
+                  <span className="shrink-0 text-[11px] text-[#F5F1E8]/58">{t.due_date ? fmtDate(t.due_date) : ""}</span>
                 </li>
               ))}
             </ul>
           )}
           <div className="mt-4">
             <div className="zd-progress"><span style={{ width: `${pct}%` }} /></div>
-            <p className="mt-2 text-[11px] text-[#F5F1E8]/45">{doneTasks.length}/{tasks.length} done · {pct}% complete</p>
+            <p className="mt-2 text-[11px] text-[#F5F1E8]/62">{doneTasks.length}/{tasks.length} done · {pct}% complete</p>
           </div>
         </section>
 
@@ -172,7 +172,7 @@ function Dashboard() {
             </div>
             {sportsClients.length > 0 && (
               <div className="mt-4 space-y-2">
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-[#F5F1E8]/45">Sports portals</p>
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-[#F5F1E8]/62">Sports portals</p>
                 {sportsClients.map((c) => (
                   <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.04] p-2.5">
                     <span className="min-w-0 truncate text-sm font-medium text-[#F5F1E8]">{c.name}</span>
@@ -208,14 +208,14 @@ function Dashboard() {
       <section className="relative mt-4 rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="font-heading text-lg font-semibold text-[#F5F1E8]">Recent activity</h2>
-          <span className="text-[11px] uppercase tracking-widest text-[#F5F1E8]/40">Latest</span>
+          <span className="text-[11px] uppercase tracking-widest text-[#F5F1E8]/58">Latest</span>
         </div>
-        {activity.length === 0 ? <p className="py-6 text-center text-sm text-[#F5F1E8]/45">No activity yet.</p> : (
+        {activity.length === 0 ? <p className="py-6 text-center text-sm text-[#F5F1E8]/62">No activity yet.</p> : (
           <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {activity.slice(0, 6).map((a) => (
               <li key={a.id} className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.04] px-3 py-2.5 text-sm">
                 <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B7C2C4]" />
-                <span className="min-w-0"><span className="font-medium text-[#F5F1E8]">{a.clients?.name ?? "Studio"}</span> <span className="text-[#F5F1E8]/55">{a.message}</span></span>
+                <span className="min-w-0"><span className="font-medium text-[#F5F1E8]">{a.clients?.name ?? "Studio"}</span> <span className="text-[#F5F1E8]/70">{a.message}</span></span>
               </li>
             ))}
           </ul>
