@@ -106,8 +106,8 @@ function Pricing() {
         </div>
       )}
       <style>{`
-        .pricing-glass-wrap { background: linear-gradient(150deg,#F5F1E8 0%,#EFECE5 40%,#DCE9E5 100%); }
-        @media (max-width: 640px) { .pricing-glass-wrap { padding: 1rem !important; } }
+        .pricing-glass-wrap { background: transparent; padding-left: 0 !important; padding-right: 0 !important; border-radius: 0 !important; }
+        @media (max-width: 640px) { .pricing-glass-wrap { padding: 0 !important; } }
       `}</style>
     </div>
   );

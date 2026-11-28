@@ -41,15 +41,16 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             key={to}
             to={to}
             onClick={onNavigate}
-            className="flex items-center gap-3 rounded-sm px-3 py-2 text-sm transition-colors hover:bg-sidebar-accent"
-            activeProps={{ className: "bg-sidebar-accent text-sidebar-primary" }}
+            className="group flex items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+            activeProps={{ className: "nav-active" }}
           >
-            <Icon className="h-4 w-4" /> {label}
+            <Icon className="h-[18px] w-[18px] shrink-0" />
+            <span className="truncate">{label}</span>
           </Link>
         ))}
       </nav>
-      <button onClick={signOut} className="mt-6 flex items-center gap-3 rounded-sm px-3 py-2 text-left text-sm hover:bg-sidebar-accent">
-        <LogOut className="h-4 w-4" /> Sign out
+      <button onClick={signOut} className="mt-6 flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground">
+        <LogOut className="h-[18px] w-[18px] shrink-0" /> Sign out
       </button>
     </>
   );

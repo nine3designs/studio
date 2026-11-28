@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -12,9 +12,9 @@ export function PageHeader({ eyebrow, title, subtitle, action }: { eyebrow?: str
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
         {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
-        <h1 className="font-heading text-3xl font-bold tracking-tight text-primary-deep md:text-4xl">{title}</h1>
+        <h1 className="font-heading text-3xl font-bold tracking-tight text-[#F5F1E8] md:text-4xl">{title}</h1>
         <div className="dash-underline mt-2" />
-        {subtitle && <p className="mt-2.5 text-sm text-muted-foreground">{subtitle}</p>}
+        {subtitle && <p className="mt-2.5 text-sm text-[#F5F1E8]/55">{subtitle}</p>}
       </div>
       {action}
     </div>
@@ -50,7 +50,7 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">{children}</div>;
+  return <div className="rounded-2xl border border-dashed border-white/15 p-8 text-center text-sm text-muted-foreground">{children}</div>;
 }
 
 export type Field = {
@@ -123,10 +123,39 @@ export function FormDialog({ trigger, title, open, onOpenChange, children }: { t
 
 export function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="zd-card relative rounded-2xl border border-white/60 bg-white/70 p-5 shadow-[0_10px_30px_-18px_rgba(23,75,80,.35)] backdrop-blur">
-      <p className="eyebrow">{label}</p>
-      <p className="mt-3 font-heading text-3xl font-bold tabular-nums tracking-tight text-primary-deep">{value}</p>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    <div className="zd-card relative rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur transition-colors hover:border-white/20 hover:bg-white/[0.09]">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B7C2C4]">{label}</p>
+      <p className="mt-3 font-heading text-3xl font-bold tabular-nums tracking-tight text-[#F5F1E8]">{value}</p>
+      {hint && <p className="mt-1 text-xs text-[#F5F1E8]/55">{hint}</p>}
+    </div>
+  );
+}
+
+/** Small stat card with an icon chip · the dashboard-style card from Nat's reference. */
+export function IconStat({
+  label,
+  value,
+  icon: Icon,
+  tint = "#B7C2C4",
+  hint,
+}: {
+  label: string;
+  value: ReactNode;
+  icon: ComponentType<{ className?: string }>;
+  tint?: string;
+  hint?: string;
+}) {
+  return (
+    <div className="zd-card relative rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur transition-colors hover:border-white/20 hover:bg-white/[0.09]">
+      <span
+        className="flex h-11 w-11 items-center justify-center rounded-2xl"
+        style={{ background: `${tint}22`, color: tint }}
+      >
+        <Icon className="h-5 w-5" />
+      </span>
+      <p className="mt-4 font-heading text-3xl font-bold tabular-nums tracking-tight text-[#F5F1E8]">{value}</p>
+      <p className="mt-1 text-xs font-medium text-[#F5F1E8]/55">{label}</p>
+      {hint && <p className="mt-0.5 text-[11px] text-[#F5F1E8]/40">{hint}</p>}
     </div>
   );
 }

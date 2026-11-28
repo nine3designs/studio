@@ -20,13 +20,13 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 function Tile({ label, value, icon: Icon, tone, to }: { label: string; value: any; icon: any; tone: string; to?: string }) {
   const inner = (
     <>
-      <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${tone}`}><Icon className="h-4 w-4" /></span>
-      <span className="mt-3 font-heading text-2xl font-bold tabular-nums tracking-tight text-primary-deep md:text-3xl">{value}</span>
-      <span className="mt-0.5 text-xs font-medium text-muted-foreground">{label}</span>
+      <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${tone}`}><Icon className="h-5 w-5" /></span>
+      <span className="mt-4 block font-heading text-2xl font-bold tabular-nums tracking-tight text-[#F5F1E8] md:text-3xl">{value}</span>
+      <span className="mt-1 block text-xs font-medium text-[#F5F1E8]/55">{label}</span>
     </>
   );
-  const cls = "zd-card flex flex-col rounded-2xl border border-white/60 bg-white/70 p-4 shadow-[0_10px_30px_-18px_rgba(23,75,80,.35)] backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_16px_40px_-18px_rgba(23,75,80,.45)]";
-  return to ? <Link to={to as never} className={cls}>{inner}<ArrowUpRight className="absolute right-3 top-3 h-4 w-4 text-muted-foreground/30" /></Link> : <div className={cls + " relative"}>{inner}</div>;
+  const cls = "zd-card relative flex flex-col rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.09]";
+  return to ? <Link to={to as never} className={cls}>{inner}<ArrowUpRight className="absolute right-4 top-4 h-4 w-4 text-[#F5F1E8]/25" /></Link> : <div className={cls}>{inner}</div>;
 }
 
 function Dashboard() {
@@ -106,10 +106,10 @@ function Dashboard() {
       )}
 
       <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Active projects" value={active.length} icon={FolderKanban} tone="bg-primary/10 text-primary" />
-        <Tile label="Paid this month" value={money(paidThisMonth)} icon={PiggyBank} tone="bg-success/10 text-success" />
-        <Tile label="Outstanding" value={money(outstanding)} icon={Receipt} tone="bg-gold/15 text-gold-foreground" />
-        <Tile label="Active clients" value={clients.filter((c) => c.status === "active").length} icon={Users} tone="bg-primary-soft/30 text-primary" />
+        <Tile label="Active projects" value={active.length} icon={FolderKanban} tone="bg-[#B7C2C4]/15 text-[#DCE9E5]" />
+        <Tile label="Paid this month" value={money(paidThisMonth)} icon={PiggyBank} tone="bg-[#7AD3A5]/15 text-[#7AD3A5]" />
+        <Tile label="Outstanding" value={money(outstanding)} icon={Receipt} tone="bg-[#E8B25C]/15 text-[#E8B25C]" />
+        <Tile label="Active clients" value={clients.filter((c) => c.status === "active").length} icon={Users} tone="bg-[#B7C2C4]/15 text-[#DCE9E5]" />
       </div>
 
       <section className="zd-card relative mt-8 rounded-2xl border border-white/10 bg-primary-deep p-5 text-white shadow-[0_16px_44px_-18px_rgba(23,75,80,.6)]">
@@ -219,18 +219,18 @@ function Dashboard() {
       {fxOpen && <MatchdayDialog f={fxOpen} client={nextClient ?? clients.find((c) => c.id === fxOpen.client_id)} save={fxSave} onClose={() => setFxOpen(null)} />}
 
       <style>{`
-        .dash-wrap { background: linear-gradient(155deg,#F8F4EB 0%,#F1EDE4 30%,#DCE9E5 68%,#EFE3CE 100%); }
-        .dash-glow { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 85% 5%, rgba(183,194,196,.22), transparent 45%), radial-gradient(circle at 5% 90%, rgba(23,75,80,.08), transparent 40%); }
+        .dash-wrap { background: transparent; border-radius: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+        .dash-glow { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 88% 0%, rgba(183,194,196,.16), transparent 42%), radial-gradient(circle at 0% 95%, rgba(23,75,80,.35), transparent 45%); }
         .dash-glow + * { position: relative; }
-        .dash-hero { background: linear-gradient(120deg,#174B50 0%,#0F3A40 55%,#0A2B31 100%); box-shadow: 0 24px 60px -24px rgba(23,75,80,.55); transition: transform .3s ease, box-shadow .3s ease; }
+        .dash-hero { background: linear-gradient(120deg,#1B565C 0%,#123E42 55%,#0F3033 100%); border: 1px solid rgba(183,194,196,.16); box-shadow: 0 24px 60px -24px rgba(0,0,0,.6); transition: transform .3s ease, box-shadow .3s ease; }
         .dash-hero:hover { transform: translateY(-2px); box-shadow: 0 30px 70px -24px rgba(23,75,80,.65); }
         .hero-bg-lines { position: absolute; inset: 0; pointer-events: none; background-image: repeating-linear-gradient(115deg, rgba(255,255,255,.06) 0 1px, transparent 1px 30px), radial-gradient(circle at 88% 15%, rgba(183,194,196,.14), transparent 50%); }
-        .dash-underline { height: 4px; width: 110px; border-radius: 999px; background: linear-gradient(90deg,#B7C2C4,rgba(23,75,80,.25)); animation: dashshine 2.8s ease-in-out infinite; }
+        .dash-underline { height: 4px; width: 110px; border-radius: 999px; background: linear-gradient(90deg,#DCE9E5,rgba(183,194,196,.2)); animation: dashshine 2.8s ease-in-out infinite; }
         @keyframes dashshine { 0%,100% { width: 110px; opacity: .95; } 50% { width: 190px; opacity: .55; } }
-        .zd-progress { height: 8px; border-radius: 999px; background: rgba(23,75,80,.1); overflow: hidden; }
-        .zd-progress span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg,#174B50,#B7C2C4); transition: width .6s ease; }
+        .zd-progress { height: 8px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+        .zd-progress span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg,#DCE9E5,#7FA9AC); transition: width .6s ease; }
         @media (prefers-reduced-motion: reduce) { .dash-underline { animation: none; } .dash-hero { transition: none; } }
-        @media (max-width: 640px) { .dash-wrap { padding: 1rem !important; border-radius: 1.25rem !important; } .dash-hero { padding: 1.1rem !important; } .dash-hero h2 { font-size: 1.3rem !important; } }
+        @media (max-width: 640px) { .dash-hero { padding: 1.1rem !important; } .dash-hero h2 { font-size: 1.3rem !important; } }
       `}</style>
     </div>
   );
