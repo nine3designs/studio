@@ -121,6 +121,28 @@ function canvasToPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: 
   const PAGE_W = 210;
   const PAGE_H = 297;
   const pdf = new JsPdf({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+
+  const aspect = canvas.height / canvas.width;
+  const a4 = PAGE_H / PAGE_W;
+
+  // Slight overflow (a few extra cm of content) looks far better shrunk onto
+  // one page than pushed onto a near-empty second sheet.
+  if (aspect <= a4 * 1.16) {
+    const drawW = aspect <= a4 ? PAGE_W : PAGE_H / aspect;
+    const drawH = aspect <= a4 ? aspect * PAGE_W : PAGE_H;
+    pdf.addImage(
+      canvas.toDataURL("image/jpeg", 0.94),
+      "JPEG",
+      (PAGE_W - drawW) / 2,
+      0,
+      drawW,
+      drawH,
+    );
+    pdf.setProperties({ title: filename.replace(/\.pdf$/i, "") });
+    pdf.save(filename);
+    return 1;
+  }
+
   const mmPerPx = PAGE_W / canvas.width;
   const slicePx = Math.max(1, Math.floor(PAGE_H / mmPerPx));
   let y = 0;
