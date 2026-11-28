@@ -167,7 +167,7 @@ function Payments() {
         <div className="relative space-y-6">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi label="Total earned" value={money(totalEarned)} icon={PiggyBank} tone="bg-success/10 text-success" />
-            <Kpi label="Outstanding" value={money(outstandingTotal)} icon={Receipt} tone="bg-gold/15 text-gold-foreground" />
+            <Kpi label="Outstanding" value={money(outstandingTotal)} icon={Receipt} tone="bg-[#E8B25C]/15 text-[#E8B25C]" />
             <Kpi label="Overdue" value={money(overdueTotal)} icon={TriangleAlert} tone={overdueTotal > 0 ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"} />
             <Kpi label="Monthly run-rate" value={money(runRate)} icon={TrendingUp} tone="bg-primary/10 text-primary" />
           </div>
@@ -237,7 +237,7 @@ function Payments() {
                           </p>
                           <span
                             className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-all ${
-                              m.paid ? "border-success bg-success text-white" : m.overdue ? "border-destructive/50" : "border-muted-foreground/30 group-hover:border-success"
+                              m.paid ? "border-[#7AD3A5] bg-[#7AD3A5] text-[#0F3033]" : m.overdue ? "border-destructive/50" : "border-muted-foreground/30 group-hover:border-success"
                             }`}
                           >
                             {m.paid && <Check className="h-4 w-4" />}

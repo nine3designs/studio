@@ -1,7 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowUpRight, CalendarDays, Check, ChevronRight, Download, ExternalLink, FolderKanban, PiggyBank, Plus, Receipt, Trash2, Upload, Users, X } from "lucide-react";
+import { CalendarDays, Check, Download, ExternalLink, FolderKanban, Plus, Receipt, Trash2, Upload, Users, X } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/common";
@@ -17,16 +19,18 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
 });
 
-function Tile({ label, value, icon: Icon, tone, to }: { label: string; value: any; icon: any; tone: string; to?: string }) {
+/** Reference-style stat card: icon chip top-left, big number, label, quiet hint. */
+function Stat({ label, value, icon: Icon, to, hint, tint = "#B7C2C4" }: { label: string; value: any; icon: any; to?: string; hint?: string; tint?: string }) {
   const inner = (
     <>
-      <span className={`flex h-11 w-11 items-center justify-center rounded-2xl ${tone}`}><Icon className="h-5 w-5" /></span>
-      <span className="mt-4 block font-heading text-2xl font-bold tabular-nums tracking-tight text-[#F5F1E8] md:text-3xl">{value}</span>
-      <span className="mt-1 block text-xs font-medium text-[#F5F1E8]/55">{label}</span>
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl" style={{ background: `${tint}22`, color: tint }}><Icon className="h-5 w-5" /></span>
+      <span className="mt-6 block font-heading text-3xl font-bold tabular-nums tracking-tight text-[#F5F1E8] md:text-4xl">{value}</span>
+      <span className="mt-1.5 block text-sm font-medium text-[#F5F1E8]/65">{label}</span>
+      {hint && <span className="mt-0.5 block text-[11px] text-[#F5F1E8]/40">{hint}</span>}
     </>
   );
-  const cls = "zd-card relative flex flex-col rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.09]";
-  return to ? <Link to={to as never} className={cls}>{inner}<ArrowUpRight className="absolute right-4 top-4 h-4 w-4 text-[#F5F1E8]/25" /></Link> : <div className={cls}>{inner}</div>;
+  const cls = "group relative block rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.09]";
+  return to ? <Link to={to as never} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
 }
 
 function Dashboard() {
@@ -66,156 +70,157 @@ function Dashboard() {
   const [fxOpen, setFxOpen] = useState<Any | null>(null);
   const fxSave = useSave("sports_fixtures");
   const showProjects = active.length > 0 ? active : [...projects].sort((a, b) => String(b.due_date ?? "").localeCompare(String(a.due_date ?? ""))).slice(0, 4);
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  async function signOut() {
+    await qc.cancelQueries();
+    qc.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  }
 
   return (
     <div className="dash-wrap relative overflow-hidden rounded-3xl p-4 sm:p-6 lg:p-8">
       <div className="dash-glow" aria-hidden="true" />
-      <header className="relative mb-6">
-        <p className="eyebrow">Welcome back · {now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
-        <h1 className="font-heading mt-1 text-3xl font-bold tracking-tight text-primary-deep md:text-5xl">Your Studio Dashboard</h1>
-        <div className="dash-underline mt-2" />
+      <header className="relative mb-7 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-3xl font-bold tracking-tight text-[#F5F1E8] md:text-[2.7rem]">Your Studio Dashboard</h1>
+          <p className="mt-1.5 text-sm text-[#F5F1E8]/55">Welcome back · {now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link to="/tasks" className="rounded-full border border-white/12 bg-white/[0.07] px-4 py-2 text-sm font-semibold text-[#F5F1E8]/85 transition-colors hover:bg-white/[0.12] hover:text-[#F5F1E8]">All tasks</Link>
+          <button type="button" onClick={signOut} className="rounded-full border border-white/12 bg-white/[0.07] px-4 py-2 text-sm font-semibold text-[#F5F1E8]/85 transition-colors hover:bg-white/[0.12] hover:text-[#F5F1E8]">Sign out</button>
+        </div>
       </header>
 
-      {next && nextClient && (
-        <button type="button" onClick={() => setFxOpen(next)} className="dash-hero portal-fade group relative mb-8 block w-full overflow-hidden rounded-2xl p-5 text-left text-white md:p-7">
-          <div className="hero-bg-lines" aria-hidden="true" />
-          <div className="relative grid grid-cols-1 gap-4 md:flex md:flex-wrap md:items-center md:gap-5">
-            <div className="flex items-center gap-4">
-            {kits.badge ? <img src={kits.badge} alt="badge" className="h-14 w-14 shrink-0 rounded-xl bg-white/10 object-contain p-1 ring-1 ring-white/25" /> : (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 backdrop-blur"><CalendarDays className="h-7 w-7 text-[#B7C2C4]" /></div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="eyebrow" style={{ color: "#B7C2C4" }}>Next match · {nextClient.name}</p>
-              <h2 className="font-heading text-2xl font-bold tracking-tight md:text-3xl">{next.venue === "home" ? "vs" : "away at"} {next.opponent}</h2>
-              <div className="dash-underline mt-2" style={{ background: "linear-gradient(90deg,#B7C2C4,rgba(255,255,255,.8))" }} />
-              <p className="mt-2 text-sm text-white/75">{fmtDate(next.match_date)} · {next.venue === "home" ? "Home" : "Away"}{next.competition ? ` · ${next.competition}` : ""}</p>
-            </div>
-            </div>
-            <div className="flex flex-col gap-2 md:ml-auto" onClick={(e) => e.stopPropagation()}>
-              <Link to="/tasks" className="rounded-full border border-white/20 bg-white/10 px-5 py-2.5 text-center text-sm font-semibold backdrop-blur transition-colors hover:bg-white/20">Graphics to-do ({tasks.filter((t) => t.status !== "done" && t.client_id === next.client_id).length})</Link>
-              {nextClient.portal_token && <a href={portalLinkFor(nextClient)} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-full bg-[#F5F1E8] px-5 py-2.5 text-sm font-semibold text-[#174B50] shadow-lg transition-transform hover:scale-[1.03]">Open portal <ExternalLink className="h-4 w-4" /></a>}
-            </div>
-          </div>
-          <div className="relative mt-4 flex flex-wrap items-center gap-3 border-t border-white/10 pt-3">
-            <div className="flex items-center gap-2">
-              {(["primary", "secondary"] as const).filter((c) => kits[c]).map((c) => <span key={c} className="h-5 w-5 rounded-sm border-2 border-white/60" style={{ background: kits[c] }} title={kits[c]} />)}
-            </div>
-            <span className="text-xs font-semibold uppercase tracking-widest text-white/70 group-hover:text-white">Open matchday · graphics checklist <ChevronRight className="inline h-3.5 w-3.5" /></span>
-          </div>
-        </button>
-      )}
-
-      <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Tile label="Active projects" value={active.length} icon={FolderKanban} tone="bg-[#B7C2C4]/15 text-[#DCE9E5]" />
-        <Tile label="Paid this month" value={money(paidThisMonth)} icon={PiggyBank} tone="bg-[#7AD3A5]/15 text-[#7AD3A5]" />
-        <Tile label="Outstanding" value={money(outstanding)} icon={Receipt} tone="bg-[#E8B25C]/15 text-[#E8B25C]" />
-        <Tile label="Active clients" value={clients.filter((c) => c.status === "active").length} icon={Users} tone="bg-[#B7C2C4]/15 text-[#DCE9E5]" />
+      <div className="relative mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Stat label="Active projects" value={active.length} icon={FolderKanban} to="/projects" hint={`${projects.length} total`} />
+        <Stat label="Outstanding" value={money(outstanding)} icon={Receipt} to="/invoices" hint={`${money(paidThisMonth)} paid this month`} tint="#E8B25C" />
+        <Stat label="Active clients" value={clients.filter((c) => c.status === "active").length} icon={Users} to="/clients" hint={`${clients.length} on the books`} />
       </div>
 
-      <section className="zd-card relative mt-8 rounded-2xl border border-white/10 bg-primary-deep p-5 text-white shadow-[0_16px_44px_-18px_rgba(23,75,80,.6)]">
-          <h2 className="font-heading text-lg font-bold tracking-tight text-white">Quick Links</h2>
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            {nav.map(({ to, label, icon: Icon }) => (
-              <Link key={to} to={to as never} className="group flex flex-col items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2 py-3.5 text-center transition-all hover:-translate-y-0.5 hover:border-[#B7C2C4]/60 hover:bg-white/15 hover:shadow-md">
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-[#B7C2C4] transition group-hover:bg-[#B7C2C4] group-hover:text-[#174B50]"><Icon className="h-4 w-4" /></span>
-                <span className="text-xs font-semibold text-white">{label}</span>
-              </Link>
-            ))}
+      <div className="relative grid gap-4 lg:grid-cols-3">
+        {/* Active projects */}
+        <section className="rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="font-heading text-lg font-semibold text-[#F5F1E8]">Active projects</h2>
+            <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#F5F1E8]/70">{showProjects.length}</span>
           </div>
-          {sportsClients.length > 0 && (
-            <div className="mt-4 space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-white/60">Sports portals</p>
-              {sportsClients.map((c) => (
-                <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-white/10 p-2.5">
-                  <span className="min-w-0 truncate text-sm font-medium text-white">{c.name}</span>
-                  <div className="flex shrink-0 gap-1.5">
-                    {c.portal_token && <a href={portalLinkFor(c)} target="_blank" rel="noreferrer" className="rounded-full bg-[#F5F1E8] px-3 py-1.5 text-xs font-semibold text-[#174B50] transition hover:bg-white">Portal</a>}
-                    <Link to="/tasks" className="rounded-full border border-white/25 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/10">Tasks</Link>
+          {showProjects.length === 0 ? (
+            <p className="py-10 text-center text-sm text-[#F5F1E8]/45">No projects yet.</p>
+          ) : (
+            <ul className="space-y-2">
+              {showProjects.map((p) => (
+                <li key={p.id} className="rounded-xl border border-white/[0.07] bg-white/[0.04] px-4 py-3 transition-colors hover:border-white/15 hover:bg-white/[0.07]">
+                  <div className="flex items-start justify-between gap-2">
+                    <Link to="/projects" className="min-w-0 truncate text-sm font-semibold text-[#F5F1E8] underline-offset-4 hover:underline">{p.name}</Link>
+                    <StatusBadge status={p.status} />
                   </div>
-                </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#F5F1E8]/45">
+                    <span className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 font-medium text-[#F5F1E8]/60">{p.clients?.name ?? "No client"}</span>
+                    {p.due_date && <span>Due {fmtDate(p.due_date)}</span>}
+                  </div>
+                </li>
               ))}
-            </div>
-          )}
-          {recent.length > 0 && (
-            <div className="mt-4">
-              <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-white/60">Recently viewed</p>
-              <div className="flex flex-wrap gap-1.5">
-                {recent.map((c) => <Link key={c!.id} to="/clients/$id" params={{ id: c!.id }} className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/20">{c!.name}</Link>)}
-              </div>
-            </div>
+            </ul>
           )}
         </section>
 
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <section className="zd-card lg:col-span-2 rounded-2xl border border-white/60 bg-white/70 p-5 shadow-[0_10px_30px_-18px_rgba(23,75,80,.35)] backdrop-blur">
-          <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-heading text-lg font-bold tracking-tight text-primary-deep">Your Task Timeline</h2>
-              <p className="text-xs text-muted-foreground">{doneTasks.length}/{tasks.length} done · see your progress take shape</p>
-            </div>
-            <Link to="/tasks" className="flex items-center gap-1 rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-primary-deep">All tasks</Link>
+        {/* Tasks */}
+        <section className="rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="font-heading text-lg font-semibold text-[#F5F1E8]">Tasks</h2>
+            <Link to="/tasks" className="rounded-full bg-[#123E42] px-3.5 py-1.5 text-xs font-semibold text-[#F5F1E8] ring-1 ring-white/10 transition hover:bg-[#174B50]">All tasks</Link>
           </div>
-          <div className="zd-progress mt-2 mb-4"><span style={{ width: `${pct}%` }} /></div>
-          <div className="zd-tabs mb-3 inline-flex rounded-full border border-border/60 bg-background/60 p-1">
+          <div className="mb-3 flex w-full rounded-full border border-white/10 bg-white/[0.05] p-1">
             {[["upcoming", `Upcoming (${pending.filter((t) => !(t.due_date && t.due_date < today)).length})`], ["overdue", `Overdue (${overdue.length})`], ["completed", "Completed"]].map(([v, l]) => (
-              <button key={v as string} type="button" onClick={() => setTlTab(v as string)} className={`zd-tab rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${tlTab === v ? "bg-primary text-white shadow-sm" : "text-muted-foreground hover:text-primary"}`}>{l}</button>
+              <button key={v as string} type="button" onClick={() => setTlTab(v as string)} className={`flex-1 whitespace-nowrap rounded-full px-1.5 py-1.5 text-[10px] font-semibold transition ${tlTab === v ? "bg-[#123E42] text-[#F5F1E8] shadow-sm" : "text-[#F5F1E8]/55 hover:text-[#F5F1E8]"}`}>{l}</button>
             ))}
           </div>
-          {tlRows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{tlEmpty}</p> : (
+          {tlRows.length === 0 ? (
+            <p className="py-10 text-center text-sm text-[#F5F1E8]/45">{tlEmpty}</p>
+          ) : (
             <ul className="space-y-2">
               {tlRows.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/70 px-3 py-2.5">
+                <li key={t.id} className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.04] px-3 py-2.5 transition-colors hover:border-white/15 hover:bg-white/[0.07]">
                   {tlTab !== "completed" ? (
-                    <button type="button" aria-label="Mark done" onClick={() => taskSave.mutate({ id: t.id, status: "done" })} className="rounded-full border border-muted-foreground/30 p-1 text-muted-foreground transition hover:border-primary hover:text-primary"><Check className="h-3.5 w-3.5" /></button>
-                  ) : <span className="flex h-5 w-5 items-center justify-center rounded-full bg-success text-white"><Check className="h-3 w-3" /></span>}
-                  <span className={`min-w-0 flex-1 truncate text-sm font-medium ${tlTab === "completed" ? "text-muted-foreground line-through" : ""}`}>{t.title}</span>
-                  {t.projects?.name && <span className="hidden shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground sm:inline">{t.projects.name}</span>}
-                  <span className="shrink-0 text-[11px] text-muted-foreground">{t.due_date ? fmtDate(t.due_date) : ""}</span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/40" />
+                    <button type="button" aria-label="Mark done" onClick={() => taskSave.mutate({ id: t.id, status: "done" })} className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition" style={{ borderColor: "rgba(183,194,196,.45)" }}><Check className="h-3 w-3 text-[#B7C2C4]" /></button>
+                  ) : <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#7AD3A5]"><Check className="h-3 w-3 text-[#123E42]" strokeWidth={3} /></span>}
+                  <span className={`min-w-0 flex-1 truncate text-sm font-medium ${tlTab === "completed" ? "text-[#F5F1E8]/40 line-through" : "text-[#F5F1E8]"}`}>{t.title}</span>
+                  <span className="shrink-0 text-[11px] text-[#F5F1E8]/40">{t.due_date ? fmtDate(t.due_date) : ""}</span>
                 </li>
               ))}
             </ul>
           )}
+          <div className="mt-4">
+            <div className="zd-progress"><span style={{ width: `${pct}%` }} /></div>
+            <p className="mt-2 text-[11px] text-[#F5F1E8]/45">{doneTasks.length}/{tasks.length} done · {pct}% complete</p>
+          </div>
         </section>
 
-        <section className="zd-card rounded-2xl border border-white/60 bg-white/70 p-5 shadow-[0_10px_30px_-18px_rgba(23,75,80,.35)] backdrop-blur">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="font-heading text-lg font-bold tracking-tight text-primary-deep">Recent activity</h2>
-            <span className="text-[11px] uppercase tracking-widest text-muted-foreground">Latest</span>
-          </div>
-          {activity.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No activity yet.</p> : (
-            <ul className="space-y-2.5">
-              {activity.slice(0, 6).map((a) => (
-                <li key={a.id} className="flex items-start gap-2.5 text-sm">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-gold" />
-                  <span className="min-w-0"><span className="font-medium">{a.clients?.name ?? "Studio"}</span> <span className="text-muted-foreground">{a.message}</span></span>
-                </li>
+        {/* Quick links + matchday */}
+        <div className="space-y-4">
+          <section className="rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur">
+            <h2 className="mb-4 font-heading text-lg font-semibold text-[#F5F1E8]">Quick links</h2>
+            <div className="grid grid-cols-3 gap-2">
+              {nav.map(({ to, label, icon: Icon }) => (
+                <Link key={to} to={to as never} className="group flex flex-col items-start gap-2 rounded-xl border border-white/10 bg-[#13383B] p-3 transition-all hover:-translate-y-0.5 hover:border-[#B7C2C4]/45 hover:bg-[#174B50]">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-[#DCE9E5]"><Icon className="h-4 w-4" /></span>
+                  <span className="text-xs font-semibold leading-tight text-[#F5F1E8]">{label}</span>
+                </Link>
               ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="zd-card lg:col-span-3 rounded-2xl border border-white/60 bg-white/70 p-5 shadow-[0_10px_30px_-18px_rgba(23,75,80,.35)] backdrop-blur">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="font-heading text-lg font-bold tracking-tight text-primary-deep">{active.length > 0 ? "Active projects" : "Projects"}</h2>
-            <Link to="/projects" className="rounded-full border px-3 py-1.5 text-xs font-semibold text-primary-deep transition hover:bg-accent">View all</Link>
-          </div>
-          {showProjects.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No projects yet.</p> : (
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {showProjects.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/70 px-3 py-2.5">
-                  <div className="min-w-0"><p className="truncate text-sm font-medium">{p.name}</p><p className="text-[11px] text-muted-foreground">{p.clients?.name ?? "No client"}</p></div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {active.length === 0 && <StatusBadge status={p.status} />}
-                    <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] text-muted-foreground">{fmtDate(p.due_date)}</span>
+            </div>
+            {sportsClients.length > 0 && (
+              <div className="mt-4 space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-[#F5F1E8]/45">Sports portals</p>
+                {sportsClients.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.04] p-2.5">
+                    <span className="min-w-0 truncate text-sm font-medium text-[#F5F1E8]">{c.name}</span>
+                    <div className="flex shrink-0 gap-1.5">
+                      {c.portal_token && <a href={portalLinkFor(c)} target="_blank" rel="noreferrer" className="rounded-full bg-[#F5F1E8] px-3 py-1.5 text-xs font-semibold text-[#174B50] transition hover:bg-white">Portal</a>}
+                      <Link to="/tasks" className="rounded-full border border-white/25 px-3 py-1.5 text-xs font-semibold text-[#F5F1E8] transition hover:bg-white/10">Tasks</Link>
+                    </div>
                   </div>
-                </li>
-              ))}
-            </ul>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {next && nextClient && (
+            <button type="button" onClick={() => setFxOpen(next)} className="dash-hero portal-fade group relative block w-full overflow-hidden rounded-3xl p-5 text-left text-white">
+              <div className="hero-bg-lines" aria-hidden="true" />
+              <div className="relative">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ color: "#B7C2C4" }}>{nextClient.name}</p>
+                <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#F5F1E8]/60">Next match</p>
+                <h2 className="font-heading mt-1 text-xl font-bold tracking-tight md:text-2xl">{next.venue === "home" ? "vs" : "away at"} {next.opponent}</h2>
+                <div className="dash-underline mt-2" style={{ background: "linear-gradient(90deg,#B7C2C4,rgba(255,255,255,.6))" }} />
+                <p className="mt-2 text-xs text-white/70">{fmtDate(next.match_date)} · {next.venue === "home" ? "Home" : "Away"}{next.competition ? ` · ${next.competition}` : ""}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                  <Link to="/tasks" className="rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold backdrop-blur transition-colors hover:bg-white/20">Graphics to-do ({tasks.filter((t) => t.status !== "done" && t.client_id === next.client_id).length})</Link>
+                  {nextClient.portal_token && <a href={portalLinkFor(nextClient)} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-full bg-[#F5F1E8] px-3.5 py-2 text-xs font-semibold text-[#174B50] shadow-lg transition-transform hover:scale-[1.03]">Open portal <ExternalLink className="h-3.5 w-3.5" /></a>}
+                </div>
+              </div>
+            </button>
           )}
-        </section>
+        </div>
       </div>
 
+      <section className="relative mt-4 rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="font-heading text-lg font-semibold text-[#F5F1E8]">Recent activity</h2>
+          <span className="text-[11px] uppercase tracking-widest text-[#F5F1E8]/40">Latest</span>
+        </div>
+        {activity.length === 0 ? <p className="py-6 text-center text-sm text-[#F5F1E8]/45">No activity yet.</p> : (
+          <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {activity.slice(0, 6).map((a) => (
+              <li key={a.id} className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.04] px-3 py-2.5 text-sm">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B7C2C4]" />
+                <span className="min-w-0"><span className="font-medium text-[#F5F1E8]">{a.clients?.name ?? "Studio"}</span> <span className="text-[#F5F1E8]/55">{a.message}</span></span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       {fxOpen && <MatchdayDialog f={fxOpen} client={nextClient ?? clients.find((c) => c.id === fxOpen.client_id)} save={fxSave} onClose={() => setFxOpen(null)} />}
 
       <style>{`
@@ -297,7 +302,7 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
         <ul className="space-y-2">
           {gfx.map((x, i) => (
             <li key={i} className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/70 px-3 py-2.5">
-              <button type="button" aria-label={x.done ? "Mark as to-do" : "Tick off"} onClick={() => toggle(i)} className={`rounded-full border p-1 transition ${x.done ? "border-success bg-success text-white" : "border-muted-foreground/40 text-muted-foreground hover:border-primary hover:text-primary"}`}><Check className="h-3.5 w-3.5" /></button>
+              <button type="button" aria-label={x.done ? "Mark as to-do" : "Tick off"} onClick={() => toggle(i)} className={`rounded-full border p-1 transition ${x.done ? "border-[#7AD3A5] bg-[#7AD3A5] text-[#0F3033]" : "border-muted-foreground/40 text-muted-foreground hover:border-primary hover:text-primary"}`}><Check className="h-3.5 w-3.5" /></button>
               <span className={`min-w-0 flex-1 truncate text-sm font-medium ${x.done ? "text-muted-foreground" : ""}`}>{x.name}{x.text ? ` · ${x.text}` : ""}</span>
               {x.path && <button type="button" onClick={() => openFile(x.path)} className="flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success transition hover:bg-success/20"><Download className="h-3 w-3" /> {x.fileName ?? "View"}</button>}
               <label className="cursor-pointer rounded-full border border-border/60 p-1.5 text-muted-foreground transition hover:border-primary hover:text-primary" title="Upload graphic">
