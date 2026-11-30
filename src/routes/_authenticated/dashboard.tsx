@@ -11,6 +11,33 @@ import { nav as allNav } from "@/components/StudioShell";
 import { openFile, uploadFile, useRows, useSave } from "@/lib/db";
 import { effectiveStatus, fmtDate, invoiceTotals, money, portalLinkFor } from "@/lib/format";
 
+// Club kit colour helper: shifts a hex colour toward black (amt < 0) or white (amt > 0).
+function shade(hex: string, amt: number) {
+  const raw = String(hex || "").replace("#", "");
+  const full = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
+  const num = parseInt(full, 16);
+  if (Number.isNaN(num) || full.length !== 6) return hex;
+  const mix = (c: number) => Math.max(0, Math.min(255, Math.round(amt >= 0 ? c + (255 - c) * amt : c * (1 + amt))));
+  return `#${[mix((num >> 16) & 255), mix((num >> 8) & 255), mix(num & 255)].map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+}
+// Picks the first candidate that reads as a real club colour (skips white/black/near-grey).
+function vivid(candidates: unknown[], fallback: string) {
+  for (const c of candidates) {
+    const raw = String(c ?? "").replace("#", "");
+    const full = raw.length === 3 ? raw.split("").map((x) => x + x).join("") : raw;
+    if (full.length !== 6) continue;
+    const n = parseInt(full, 16);
+    if (Number.isNaN(n)) continue;
+    const r = (n >> 16) & 255;
+    const g = (n >> 8) & 255;
+    const b = n & 255;
+    if (Math.max(r, g, b) - Math.min(r, g, b) >= 40 && Math.max(r, g, b) >= 90) return "#" + full;
+  }
+  return fallback;
+}
+
+
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any;
 
@@ -62,6 +89,14 @@ function Dashboard() {
   const next = fixtures.find((f) => f.match_date >= today);
   const nextClient = next ? clients.find((c) => c.id === next.client_id) : undefined;
   const kits = ((next?.venue === "home" ? nextClient?.home_kit : nextClient?.away_kit) ?? {}) as { primary?: string; secondary?: string; accent?: string; badge?: string };
+  const homeFixture = next?.venue === "home";
+  const kit = {
+    primary: kits.primary || (homeFixture ? "#0E55AF" : "#722F3B"),
+    secondary: vivid([kits.secondary, kits.accent], homeFixture ? "#FFD520" : "#7EC8E3"),
+    accent: kits.accent || (homeFixture ? "#FF8E52" : "#FFFFFF"),
+  };
+  const kitPanel = `linear-gradient(135deg, ${shade(kit.primary, -0.5)}, ${kit.primary} 58%, ${shade(kit.primary, 0.14)})`;
+  const kitInk = shade(kit.primary, -0.62);
   const sportsClients = clients.filter((c) => c.portal_type === "sports" && c.portal_enabled);
   const recentIds: string[] = (() => { try { return JSON.parse(localStorage.getItem("nine3-recent-clients") ?? "[]"); } catch { return []; } })();
   const recent = recentIds.map((rid) => clients.find((c) => c.id === rid)).filter(Boolean);
@@ -187,17 +222,34 @@ function Dashboard() {
           </section>
 
           {next && nextClient && (
-            <button type="button" onClick={() => setFxOpen(next)} className="dash-hero portal-fade group relative block w-full overflow-hidden rounded-3xl p-5 text-left text-white">
+            <button
+              type="button"
+              onClick={() => setFxOpen(next)}
+              className="dash-hero portal-fade group relative block w-full overflow-hidden rounded-3xl p-5 text-left text-white"
+              style={{ backgroundImage: kitPanel, boxShadow: `0 18px 46px -22px ${shade(kit.primary, -0.4)}` }}
+            >
               <div className="hero-bg-lines" aria-hidden="true" />
               <div className="relative">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ color: "#B7C2C4" }}>{nextClient.name}</p>
-                <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#F5F1E8]/60">Next match</p>
-                <h2 className="font-heading mt-1 text-xl font-bold tracking-tight md:text-2xl">{next.venue === "home" ? "vs" : "away at"} {next.opponent}</h2>
-                <div className="dash-underline mt-2" style={{ background: "linear-gradient(90deg,#B7C2C4,rgba(255,255,255,.6))" }} />
-                <p className="mt-2 text-xs text-white/70">{fmtDate(next.match_date)} · {next.venue === "home" ? "Home" : "Away"}{next.competition ? ` · ${next.competition}` : ""}</p>
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ color: kit.secondary }}>
+                    {nextClient.name}
+                  </p>
+                  <span
+                    className="shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.16em]"
+                    style={{ background: kit.secondary, color: kitInk }}
+                  >
+                    {homeFixture ? "Home" : "Away"}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-white/62">Next match</p>
+                <h2 className="font-heading mt-1 text-xl font-bold tracking-tight md:text-2xl">{homeFixture ? "vs" : "away at"} {next.opponent}</h2>
+                <div className="dash-underline mt-2" style={{ background: `linear-gradient(90deg,${kit.secondary},${kit.accent})` }} />
+                <p className="mt-2 text-xs text-white/80">
+                  {fmtDate(next.match_date)} · {homeFixture ? "Home" : "Away"}{next.competition ? ` · ${next.competition}` : ""}
+                </p>
                 <div className="mt-3 flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                  <Link to="/tasks" className="rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold backdrop-blur transition-colors hover:bg-white/20">Graphics to-do ({tasks.filter((t) => t.status !== "done" && t.client_id === next.client_id).length})</Link>
-                  {nextClient.portal_token && <a href={portalLinkFor(nextClient)} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-full bg-[#F5F1E8] px-3.5 py-2 text-xs font-semibold text-[#174B50] shadow-lg transition-transform hover:scale-[1.03]">Open portal <ExternalLink className="h-3.5 w-3.5" /></a>}
+                  <Link to="/tasks" className="rounded-full border border-white/25 bg-white/[0.14] px-3.5 py-2 text-xs font-semibold text-white backdrop-blur transition-colors hover:bg-white/25">Graphics to-do ({tasks.filter((t) => t.status !== "done" && t.client_id === next.client_id).length})</Link>
+                  {nextClient.portal_token && <a href={portalLinkFor(nextClient)} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold shadow-lg transition-transform hover:scale-[1.03]" style={{ background: kit.secondary, color: kitInk }}>Open portal <ExternalLink className="h-3.5 w-3.5" /></a>}
                 </div>
               </div>
             </button>
