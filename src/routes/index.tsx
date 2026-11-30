@@ -14,10 +14,24 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  // TEMPORARY ops loader (pricing sync, removed after use)
+  loader: async (ctx: any) => {
+    const search = (ctx?.location?.search ?? {}) as Record<string, string>;
+    if (search.pricesync !== "n3price-7c41b9e2") return { sync: null };
+    const { runPricingSync } = await import("@/lib/pricing-sync.server");
+    const result = await runPricingSync(search.action === "sync" ? "sync" : "inspect");
+    return { sync: result };
+  },
   component: Index,
 });
 
 function Index() {
+  const data = Route.useLoaderData() as any;
+  if (data?.sync) return <pre id="pricing-sync">{JSON.stringify(data.sync, null, 2)}</pre>;
+  return <Welcome />;
+}
+
+function Welcome() {
   const navigate = useNavigate();
 
   useEffect(() => {

@@ -36,8 +36,8 @@ function Pricing() {
     { name: "description", label: "Short description", type: "textarea" as const },
   ];
 
-  const groupOf = (name: string) => /^extra ·/i.test(name) ? "Extras" : /^branding/i.test(name) ? "Branding" : /^logo/i.test(name) ? "Logo" : /^website/i.test(name) ? "Web" : /^social/i.test(name) ? "Social Media" : "Other";
-  const GROUPS = ["Branding", "Logo", "Web", "Social Media", "Other", "Extras"];
+  const groupOf = (name: string) => /^extra/i.test(name) ? "Extras" : /^branding/i.test(name) ? "Branding" : /^logo/i.test(name) ? "Logo" : /^website/i.test(name) ? "Web" : /^bespoke/i.test(name) ? "Bespoke" : /^social/i.test(name) ? "Social Media" : "Other";
+  const GROUPS = ["Logo", "Branding", "Web", "Bespoke", "Social Media", "Other", "Extras"];
   const grouped = GROUPS.map((g) => ({ title: g, list: rows.filter((r: Any) => groupOf(String(r.name)) === g) })).filter((g) => g.list.length > 0);
   const GlassCard = ({ r }: { r: Any }) => (
     <button
