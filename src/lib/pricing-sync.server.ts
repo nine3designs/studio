@@ -23,6 +23,7 @@ export const TARGETS: Pkg[] = [
 const RENAMES: Record<string, string> = {
   "Branding · Starter": "Branding · Basic",
   "Website · Business": "Website · Standard",
+  "Branding · Premium Brand Experience": "Branding · Premium",
 };
 
 // legacy rows retired from the pricing library
@@ -47,24 +48,37 @@ export async function runPricingSync(action: "inspect" | "sync") {
   const before = (rows ?? []).map(brief);
   if (action === "inspect") return { ok: true, action, count: before.length, before };
 
-  const byName = new Map((rows ?? []).map((r) => [norm(r.name), r]));
   const log: Array<{ op: string; name: string; ok: boolean; error?: string }> = [];
-
-  for (const [from, to] of Object.entries(RENAMES)) {
-    const row = byName.get(norm(from));
-    if (!row) continue;
-    byName.delete(norm(from));
-    byName.set(norm(to), row);
+  const byName = new Map<string, Record<string, unknown>[]>();
+  for (const r of rows ?? []) {
+    const k = norm(r.name);
+    byName.set(k, [...(byName.get(k) ?? []), r]);
   }
 
+  const usedIds = new Set<string>();
+  const retired: Record<string, unknown>[] = [];
+  const targetKeys = new Set(TARGETS.map((t) => norm(t.name)));
+
   for (const t of TARGETS) {
-    const existing = byName.get(norm(t.name));
-    if (existing) {
-      const renamed = norm(existing.name) !== norm(t.name);
+    const key = norm(t.name);
+    const candidates = [...(byName.get(key) ?? [])];
+    for (const [from, to] of Object.entries(RENAMES)) {
+      if (norm(to) !== key) continue;
+      candidates.push(...(byName.get(norm(from)) ?? []));
+    }
+    // prefer a legacy row (rename in place) over a duplicate created earlier
+    candidates.sort((a, b) => Number(norm(a.name) === key) - Number(norm(b.name) === key));
+
+    const keep = candidates[0];
+    for (const dupe of candidates.slice(1)) retired.push(dupe);
+
+    if (keep) {
+      const renamed = norm(keep.name) !== key;
       const { error: e } = await supabaseAdmin
         .from("pricing_packages")
         .update({ name: t.name, price: t.price, billing: t.billing, description: t.description, features: t.features, active: true })
-        .eq("id", existing.id);
+        .eq("id", keep.id);
+      usedIds.add(String(keep.id));
       log.push({ op: renamed ? "rename" : "update", name: t.name, ok: !e, error: e?.message });
     } else {
       const { error: e } = await supabaseAdmin
@@ -74,15 +88,21 @@ export async function runPricingSync(action: "inspect" | "sync") {
     }
   }
 
-  const keep = new Set(TARGETS.map((t) => norm(t.name)));
-  const retained = new Set(Array.from(byName.values()).map((r) => r.id));
   const legacy = new Set(LEGACY_DELETE.map((n) => norm(n)));
+  const toDelete = [...retired];
   for (const r of rows ?? []) {
+    if (usedIds.has(String(r.id))) continue;
+    if (toDelete.some((d) => String(d.id) === String(r.id))) continue;
     const name = String(r.name ?? "");
-    if (keep.has(norm(name)) || retained.has(r.id)) continue;
-    if (!legacy.has(norm(name)) && !["logo", "branding", "website", "bespoke"].includes(groupOf(name))) continue;
+    if (targetKeys.has(norm(name))) continue;
+    const managed = ["logo", "branding", "website", "bespoke"].includes(groupOf(name)) || legacy.has(norm(name));
+    if (!managed) continue;
+    toDelete.push(r);
+  }
+
+  for (const r of toDelete) {
     const { error: e } = await supabaseAdmin.from("pricing_packages").delete().eq("id", r.id);
-    log.push({ op: "delete", name, ok: !e, error: e?.message });
+    log.push({ op: "delete", name: String(r.name ?? ""), ok: !e, error: e?.message });
   }
 
   const { data: after } = await supabaseAdmin.from("pricing_packages").select("id, name, price, billing, active").order("price");
