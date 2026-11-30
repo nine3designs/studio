@@ -286,15 +286,15 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
 
   const done = gfx.filter((x) => x.done).length;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-sm md:items-center md:p-6" onClick={onClose}>
-      <div className="fx-dialog max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-white/70 bg-white p-7 shadow-[0_40px_90px_-20px_rgba(23,75,80,.5)] md:rounded-3xl" onClick={(e: Any) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#071619]/70 backdrop-blur-sm md:items-center md:p-6" onClick={onClose}>
+      <div role="dialog" aria-modal="true" className="fx-dialog max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-white/12 bg-[#12292c] p-7 text-[#F5F1E8] shadow-[0_40px_90px_-20px_rgba(0,0,0,.65)] md:rounded-3xl" onClick={(e: Any) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="eyebrow">Matchday · {fmtDate(f.match_date)}</p>
-            <h3 className="mt-1 font-heading text-2xl font-bold tracking-tight text-primary-deep">{f.venue === "home" ? "vs" : "away at"} {f.opponent}</h3>
+            <h3 className="mt-1 font-heading text-2xl font-bold tracking-tight text-[#F5F1E8]">{f.venue === "home" ? "vs" : "away at"} {f.opponent}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{f.venue === "home" ? "Home" : "Away"}{f.competition ? ` · ${f.competition}` : ""}{client ? ` · ${client.name}` : ""}</p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-full p-1.5 text-muted-foreground transition hover:bg-accent hover:text-primary" aria-label="Close"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} className="rounded-full p-1.5 text-[#F5F1E8]/60 transition hover:bg-white/10 hover:text-[#F5F1E8]" aria-label="Close"><X className="h-5 w-5" /></button>
         </div>
         <div className="zd-progress mt-4 mb-5"><span style={{ width: `${gfx.length ? (done / gfx.length) * 100 : 0}%` }} /></div>
         {f.notes && <p className="mb-4 rounded-xl bg-accent/50 p-3 text-sm text-muted-foreground">{f.notes}</p>}
