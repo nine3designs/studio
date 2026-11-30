@@ -208,7 +208,7 @@ body {
   animation: loadpulse 2.4s ease-in-out infinite;
 }
 @keyframes loadpulse { 0%,100% { transform: translateY(0); box-shadow: 0 20px 60px rgba(0,0,0,.42); } 50% { transform: translateY(-6px); box-shadow: 0 30px 70px rgba(0,0,0,.52); } }
-.load-bar { width: 200px; height: 4px; border-radius: 999px; background: rgba(245,241,232,.14); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(245,241,232,.08); }
+.load-bar { width: 216px; height: 6px; border-radius: 999px; background: rgba(245,241,232,.22); overflow: hidden; box-shadow: 0 0 0 1px rgba(245,241,232,.18), 0 8px 20px rgba(0,0,0,.35); }
 .load-bar span { display: block; height: 100%; width: 42%; border-radius: 999px; background: linear-gradient(90deg, rgba(232,178,92,0), #E8B25C 30%, #DCE9E5 70%, rgba(220,233,229,0)); animation: loadslide 1.5s cubic-bezier(.45,0,.55,1) infinite; }
 @keyframes loadslide { 0% { transform: translateX(-115%); } 100% { transform: translateX(340%); } }
 .hero-btn { border-radius: 999px; transition: transform .2s ease, box-shadow .2s ease, background .2s ease; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
@@ -249,7 +249,7 @@ body {
 
 /* Portal loader — dark studio vibe (loading screen only) */
 .portal-load {
-  position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: relative; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center;
   overflow: hidden; color: #F5F1E8;
   background: linear-gradient(165deg, #0A2B31 0%, #123E42 38%, #174B50 66%, #272B2B 100%);
 }

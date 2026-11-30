@@ -1126,7 +1126,7 @@ function PortalLoader() {
       <div className="portal-load-grid" aria-hidden="true" />
       <div className="portal-load-inner">
         <div className="load-orb relative flex items-center justify-center rounded-full">
-          <img src={LOGO_MARK_WHITE_URL} alt="Nine3 Designs" className="portal-logo-load h-14 w-auto md:h-16" />
+          <img src={LOGO_MARK_WHITE_URL} alt="Nine3 Designs" className="portal-logo-load h-20 w-auto md:h-24" />
         </div>
         <p className="portal-load-brand mt-8">Nine3 Designs · Client Portal</p>
         <p className="load-eyebrow mt-2">Preparing your portal</p>
