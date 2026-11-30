@@ -370,7 +370,7 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
                 <button type="button" aria-label="Remove" onClick={() => removeItem(i)} className="rounded-full p-1 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
               {x.text && (
-                <p className="mt-2 max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-sm leading-relaxed text-foreground/85">{x.text}</p>
+                <p className="mt-2 max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-white/10 bg-white/[0.05] px-3 py-2 text-sm leading-relaxed text-[#F5F1E8]/85">{x.text}</p>
               )}
             </li>
           ))}
