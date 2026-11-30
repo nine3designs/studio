@@ -220,7 +220,7 @@ export const portalAction = createServerFn({ method: "POST" })
       const hasText = !!a.text?.trim();
       const hasFile = !!a.path;
       if (!hasText && !hasFile) throw new Error("Add some info or a file first.");
-      const entry: Any = { name: "Team sheet", done: true };
+      const entry: Any = { name: "Team sheet", done: true, by: "client", at: new Date().toISOString() };
       if (hasText) entry.text = a.text!.slice(0, 4000);
       if (hasFile) {
         if (!a.path!.startsWith(`${cid}/client-`)) throw new Error("Invalid upload");

@@ -593,13 +593,14 @@ function SportsPortal({ p, token }: { p: Any; token: string | null }) {
   const players = Array.from(new Set(photos.map((ph: Any) => playerName(ph.title ?? "")).filter(Boolean))) as string[];
   const teamPhotos = p.deliverables.filter((d: Any) => d.kind === "teamphoto");
   const cfg = (p.client.portal_prefs ?? {}).monthly_config ?? null;
-  const payMonths: { key: string; label: string; paid: boolean; invoiced?: boolean }[] = [];
+  const payMonths: { key: string; label: string; paid: boolean; invoiced?: boolean; paidAt?: string | null }[] = [];
   if (cfg?.start && cfg?.count) {
     const [sy, sm] = String(cfg.start).split("-").map(Number);
     for (let i = 0; i < Number(cfg.count); i++) {
       const d = new Date(Date.UTC(sy, sm - 1 + i, 1));
       const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-      payMonths.push({ key, label: d.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }), paid: !!((p.client.portal_prefs?.monthly ?? {})[key] ?? {}).paid, invoiced: !!((p.client.portal_prefs?.monthly ?? {})[key] ?? {}).invoiced });
+      const entry = ((p.client.portal_prefs?.monthly ?? {})[key] ?? {}) as Any;
+      payMonths.push({ key, label: d.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }), paid: !!entry.paid, invoiced: !!entry.invoiced, paidAt: entry.paid_at ?? null });
     }
   }
 
@@ -614,6 +615,9 @@ function SportsPortal({ p, token }: { p: Any; token: string | null }) {
   const curPay = payMonths.find((m) => m.key === curKey);
   const payOverdue = !!curPay && !curPay.paid;
   const payPaid = !!curPay && curPay.paid;
+  // "Paid · thank you" banner only shows for a week after the payment was marked.
+  const paidStamp = curPay?.paidAt ? new Date(`${curPay.paidAt}T00:00:00`).getTime() : 0;
+  const showPaidBanner = payPaid && Date.now() - paidStamp < 7 * 86400000;
   const next = upcoming[0];
   const nextKit = next ? (next.venue === "home" ? p.client.home_kit : p.client.away_kit) : null;
   const nextGfx = next ? ((next.graphics ?? []) as { name: string; done: boolean }[]) : [];
@@ -670,7 +674,7 @@ function SportsPortal({ p, token }: { p: Any; token: string | null }) {
           <span className="rounded-full bg-red-400/90 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-[#2A0B0B]">View</span>
         </button>
       )}
-      {payPaid && curPay && (
+      {showPaidBanner && curPay && (
         <div className="portal-fade flex w-full items-center justify-between gap-3 rounded-2xl border border-emerald-300/30 bg-emerald-400/10 px-5 py-4 backdrop-blur">
           <span className="text-sm font-semibold uppercase tracking-widest text-emerald-200">{curPay.label} · paid · thank you</span>
           <Check className="h-5 w-5 text-emerald-300" />

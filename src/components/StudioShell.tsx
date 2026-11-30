@@ -1,14 +1,77 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Users, FolderKanban, CheckSquare, Receipt, Wallet, CalendarCheck, FileSignature, Tags, ClipboardList, LayoutTemplate, LogOut, Menu, Search,
+  LayoutDashboard, Users, FolderKanban, CheckSquare, Receipt, Wallet, CalendarCheck, FileSignature, Tags, ClipboardList, LayoutTemplate, LogOut, Menu, Search, Bell, X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useRows } from "@/lib/db";
 import { LOGO_URL, LOGO_WORDMARK_LIGHT_URL } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { CommandPalette } from "@/components/CommandPalette";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+
+// Studio inbox bell · client-side portal actions (uploads, team sheets, requests).
+function StudioBell() {
+  const rows = useRows("activity_log", { select: "*, clients(name)" }).data ?? [];
+  const key = "nine3-studio-bell-seen";
+  const [seen, setSeen] = useState<number | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setSeen(Number(localStorage.getItem(key) || 0)); }, []);
+  if (seen === null) return null;
+
+  const items = (rows as Any[]).filter((a) => a.actor === "client");
+  const fresh = items.filter((a) => new Date(a.created_at).getTime() > seen);
+  const markRead = () => { localStorage.setItem(key, String(Date.now())); setSeen(Date.now()); };
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-label="Notifications"
+        className="flex w-full items-center gap-3 rounded-sm border border-sidebar-accent px-3 py-2 text-sm text-sidebar-foreground/80 transition-colors hover:text-sidebar-foreground"
+      >
+        <Bell className="h-4 w-4" /> Notifications
+        {fresh.length > 0 && (
+          <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E8B25C] px-1.5 text-[10px] font-bold text-[#272B2B]">
+            {fresh.length > 9 ? "9+" : fresh.length}
+          </span>
+        )}
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-50 mt-2 max-h-[65vh] w-[min(22rem,calc(100vw-3rem))] overflow-y-auto rounded-2xl border border-white/12 bg-[#12292c] p-4 text-[#F5F1E8] shadow-[0_40px_90px_-20px_rgba(0,0,0,.7)]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-heading text-base font-bold">Client activity</p>
+            <button type="button" onClick={() => setOpen(false)} className="rounded-full p-1 text-[#F5F1E8]/60 hover:bg-white/10 hover:text-[#F5F1E8]" aria-label="Close"><X className="h-4 w-4" /></button>
+          </div>
+          {items.length === 0 ? (
+            <p className="mt-3 text-sm text-[#F5F1E8]/60">Nothing yet · client uploads and requests appear here.</p>
+          ) : (
+            <>
+              <ul className="mt-3 space-y-2">
+                {(fresh.length ? fresh : items).slice(0, 12).map((a: Any) => (
+                  <li key={a.id} className={`rounded-xl border px-3 py-2 text-sm ${new Date(a.created_at).getTime() > seen ? "border-[#7AD3A5]/40 bg-[#7AD3A5]/10" : "border-white/10 bg-white/[0.04]"}`}>
+                    <p className="font-medium text-[#F5F1E8]">{a.clients?.name ?? "Client"}</p>
+                    <p className="mt-0.5 text-[#F5F1E8]/75">{a.message}</p>
+                    <p className="mt-0.5 text-[11px] text-[#F5F1E8]/45">{new Date(a.created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</p>
+                  </li>
+                ))}
+              </ul>
+              {fresh.length > 0 && (
+                <button type="button" onClick={markRead} className="mt-3 w-full rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-[#F5F1E8]/80 transition hover:bg-white/10">Mark all read</button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 
 export const nav = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -77,6 +140,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
               </SheetTitle>
             </SheetHeader>
             <div className="mt-2 px-2"><NavLinks onNavigate={() => setMenuOpen(false)} /></div>
+            <div className="mt-2 px-3"><StudioBell /></div>
           </SheetContent>
         </Sheet>
       </div>
@@ -91,6 +155,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
           <kbd className="ml-auto rounded border border-sidebar-accent px-1.5 text-[10px]">⌘K</kbd>
         </button>
         <div className="px-3 pb-3"><NavLinks /></div>
+        <div className="px-3 pb-3"><StudioBell /></div>
       </aside>
       <main className="studio-main flex-1 px-5 py-8 md:px-10">
         {children}

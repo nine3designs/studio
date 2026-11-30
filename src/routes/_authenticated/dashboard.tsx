@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/common";
 import { nav as allNav } from "@/components/StudioShell";
-import { openFile, uploadFile, useRows, useSave } from "@/lib/db";
+import { logActivity, openFile, uploadFile, useRows, useSave } from "@/lib/db";
 import { effectiveStatus, fmtDate, invoiceTotals, money, portalLinkFor } from "@/lib/format";
 
 // Club kit colour helper: shifts a hex colour toward black (amt < 0) or white (amt > 0).
@@ -305,7 +305,8 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
       await save.mutateAsync({ id: f.id, graphics: list });
       setGfx(list);
       toast.success(msg);
-    } catch (e) { toast.error((e as Error).message); }
+      return true;
+    } catch (e) { toast.error((e as Error).message); return false; }
   }
 
   function toggle(i: number) {
@@ -324,7 +325,8 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
     try {
       const path = await uploadFile(client.id, file);
       const list = gfx.map((x, j) => j === i ? { ...x, done: true, path, fileName: file.name } : x);
-      await persist(list, "Graphic uploaded · ticked off");
+      const ok = await persist(list, "Graphic uploaded · ticked off");
+      if (ok) await logActivity(f.client_id, `Studio added ${gfx[i]?.name ?? "a graphic"}: ${file.name}`, "studio");
     } catch (e) { toast.error((e as Error).message); }
     setBusyIdx(null);
   }
@@ -332,7 +334,9 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
   async function addGraphic(e: React.FormEvent) {
     e.preventDefault();
     if (!addName.trim()) return;
-    await persist([...gfx, { name: addName.trim(), done: false }], "Graphic added");
+    const name = addName.trim();
+    const ok = await persist([...gfx, { name, done: false }], "Graphic added");
+    if (ok) await logActivity(f.client_id, `Studio added ${name} to the matchday list`, "studio");
     setAddName("");
   }
 
@@ -353,15 +357,21 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
         <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Graphics · {done}/{gfx.length} done</p>
         <ul className="space-y-2">
           {gfx.map((x, i) => (
-            <li key={i} className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/70 px-3 py-2.5">
-              <button type="button" aria-label={x.done ? "Mark as to-do" : "Tick off"} onClick={() => toggle(i)} className={`rounded-full border p-1 transition ${x.done ? "border-[#7AD3A5] bg-[#7AD3A5] text-[#0F3033]" : "border-muted-foreground/40 text-muted-foreground hover:border-primary hover:text-primary"}`}><Check className="h-3.5 w-3.5" /></button>
-              <span className={`min-w-0 flex-1 truncate text-sm font-medium ${x.done ? "text-muted-foreground" : ""}`}>{x.name}{x.text ? ` · ${x.text}` : ""}</span>
-              {x.path && <button type="button" onClick={() => openFile(x.path)} className="flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success transition hover:bg-success/20"><Download className="h-3 w-3" /> {x.fileName ?? "View"}</button>}
-              <label className="cursor-pointer rounded-full border border-border/60 p-1.5 text-muted-foreground transition hover:border-primary hover:text-primary" title="Upload graphic">
-                {busyIdx === i ? <span className="block h-3.5 w-3.5 animate-pulse rounded-full bg-primary/40" /> : <Upload className="h-3.5 w-3.5" />}
-                <input type="file" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) upload(i, file); e.target.value = ""; }} />
-              </label>
-              <button type="button" aria-label="Remove" onClick={() => removeItem(i)} className="rounded-full p-1 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+            <li key={i} className="rounded-xl border border-border/60 bg-background/70 px-3 py-2.5">
+              <div className="flex items-center gap-3">
+                <button type="button" aria-label={x.done ? "Mark as to-do" : "Tick off"} onClick={() => toggle(i)} className={`shrink-0 rounded-full border p-1 transition ${x.done ? "border-[#7AD3A5] bg-[#7AD3A5] text-[#0F3033]" : "border-muted-foreground/40 text-muted-foreground hover:border-primary hover:text-primary"}`}><Check className="h-3.5 w-3.5" /></button>
+                <span className={`min-w-0 flex-1 truncate text-sm font-medium ${x.done ? "text-muted-foreground" : ""}`}>{x.name}</span>
+                {x.by === "client" && <span className="shrink-0 rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-success">From client</span>}
+                {x.path && <button type="button" onClick={() => openFile(x.path)} className="flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success transition hover:bg-success/20"><Download className="h-3 w-3 shrink-0" /> <span className="max-w-[7.5rem] truncate">{x.fileName ?? "View"}</span></button>}
+                <label className="cursor-pointer rounded-full border border-border/60 p-1.5 text-muted-foreground transition hover:border-primary hover:text-primary" title="Upload graphic">
+                  {busyIdx === i ? <span className="block h-3.5 w-3.5 animate-pulse rounded-full bg-primary/40" /> : <Upload className="h-3.5 w-3.5" />}
+                  <input type="file" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) upload(i, file); e.target.value = ""; }} />
+                </label>
+                <button type="button" aria-label="Remove" onClick={() => removeItem(i)} className="rounded-full p-1 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+              </div>
+              {x.text && (
+                <p className="mt-2 max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-sm leading-relaxed text-foreground/85">{x.text}</p>
+              )}
             </li>
           ))}
         </ul>
