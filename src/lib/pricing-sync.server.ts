@@ -12,12 +12,21 @@ export const TARGETS: Pkg[] = [
   { name: "Website · Landing Page", price: 595, billing: "one-off", description: "A one-page bespoke site with a contact form and basic SEO.", features: ["One-page bespoke site", "Contact form", "Basic SEO"] },
   { name: "Website · Standard", price: 1300, billing: "one-off", description: "Up to five pages, mobile responsive, with SEO and hosting set up.", features: ["Up to 5 pages", "Mobile-responsive", "SEO + hosting setup"] },
   { name: "Website · Premium", price: 2199, billing: "one-off", description: "Up to ten pages, strategy-led design and 30 days of support.", features: ["Up to 10 pages", "Strategy-led design", "Blog / booking / portfolio", "30 days support"] },
-  { name: "Bespoke · Proof of Concept", price: 150, billing: "one-off", description: "A sample design direction before you commit · the £150 comes off your project when you continue.", features: ["Sample design direction", "£150 credited back when you continue"] },
+  { name: "Bespoke · Proof-of-Concept", price: 150, billing: "one-off", description: "A sample design direction before you commit · the £150 comes off your project when you continue.", features: ["Sample design direction", "£150 credited back when you continue"] },
   { name: "Bespoke · Brand Refresh", price: 749, billing: "one-off", description: "Modernise your existing brand without losing what people already know and love.", features: ["Refresh existing identity", "Updated logo, colours and fonts", "Final files"] },
   { name: "Bespoke · Website + Brand", price: 1495, billing: "one-off", description: "Identity and website designed and delivered as one joined-up project.", features: ["Brand identity", "Custom website", "One joined-up delivery"] },
   { name: "Bespoke · Brand Launch", price: 2499, billing: "one-off", description: "Everything a new business needs to launch with confidence.", features: ["Brand identity", "Website", "Launch collateral"] },
-  { name: "Bespoke · Campaign + Event Design", price: 250, billing: "one-off", description: "Graphics for launches, events and promotions that stay on-brand.", features: ["On-brand campaign graphics", "Print and social formats"] },
+  { name: "Bespoke · Campaign / Event Design", price: 250, billing: "one-off", description: "Graphics for launches, events and promotions that stay on-brand.", features: ["On-brand campaign graphics", "Print and social formats"] },
 ];
+
+// Existing rows that become a target package (keeps their ids for any proposal that references them)
+const RENAMES: Record<string, string> = {
+  "Branding · Starter": "Branding · Basic",
+  "Website · Business": "Website · Standard",
+};
+
+// legacy rows retired from the pricing library
+const LEGACY_DELETE = ["Brand Starter", "Brand Signature"];
 
 const norm = (s: unknown) => String(s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -41,26 +50,41 @@ export async function runPricingSync(action: "inspect" | "sync") {
   const byName = new Map((rows ?? []).map((r) => [norm(r.name), r]));
   const log: Array<{ op: string; name: string; ok: boolean; error?: string }> = [];
 
+  for (const [from, to] of Object.entries(RENAMES)) {
+    const row = byName.get(norm(from));
+    if (!row) continue;
+    byName.delete(norm(from));
+    byName.set(norm(to), row);
+  }
+
   for (const t of TARGETS) {
     const existing = byName.get(norm(t.name));
     if (existing) {
-      const { error: e } = await supabaseAdmin.from("pricing_packages").update({ price: t.price, billing: t.billing, description: t.description, features: t.features, active: true }).eq("id", existing.id);
-      log.push({ op: "update", name: t.name, ok: !e, error: e?.message });
+      const renamed = norm(existing.name) !== norm(t.name);
+      const { error: e } = await supabaseAdmin
+        .from("pricing_packages")
+        .update({ name: t.name, price: t.price, billing: t.billing, description: t.description, features: t.features, active: true })
+        .eq("id", existing.id);
+      log.push({ op: renamed ? "rename" : "update", name: t.name, ok: !e, error: e?.message });
     } else {
-      const { error: e } = await supabaseAdmin.from("pricing_packages").insert({ name: t.name, price: t.price, billing: t.billing, description: t.description, features: t.features, active: true });
+      const { error: e } = await supabaseAdmin
+        .from("pricing_packages")
+        .insert({ name: t.name, price: t.price, billing: t.billing, description: t.description, features: t.features, active: true });
       log.push({ op: "insert", name: t.name, ok: !e, error: e?.message });
     }
   }
 
   const keep = new Set(TARGETS.map((t) => norm(t.name)));
+  const retained = new Set(Array.from(byName.values()).map((r) => r.id));
+  const legacy = new Set(LEGACY_DELETE.map((n) => norm(n)));
   for (const r of rows ?? []) {
     const name = String(r.name ?? "");
-    if (keep.has(norm(name))) continue;
-    if (!["logo", "branding", "website", "bespoke"].includes(groupOf(name))) continue;
+    if (keep.has(norm(name)) || retained.has(r.id)) continue;
+    if (!legacy.has(norm(name)) && !["logo", "branding", "website", "bespoke"].includes(groupOf(name))) continue;
     const { error: e } = await supabaseAdmin.from("pricing_packages").delete().eq("id", r.id);
     log.push({ op: "delete", name, ok: !e, error: e?.message });
   }
 
   const { data: after } = await supabaseAdmin.from("pricing_packages").select("id, name, price, billing, active").order("price");
-  return { ok: true, action, count: (after ?? []).length, log, before, after };
+  return { ok: true, action, count: (after ?? []).length, log, after, before };
 }
