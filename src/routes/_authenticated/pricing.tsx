@@ -43,14 +43,14 @@ function Pricing() {
     <button
       type="button"
       onClick={() => setOpenId(r.id)}
-      className={`zd-card group flex min-h-36 flex-col items-start justify-between rounded-2xl border border-white/70 bg-white/55 p-5 text-left shadow-[0_10px_30px_-18px_rgba(23,75,80,.35)] backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:bg-white/80 hover:shadow-[0_18px_44px_-18px_rgba(23,75,80,.45)] ${r.active ? "" : "opacity-45"}`}
+      className={`zd-card group flex min-h-36 flex-col items-start justify-between rounded-2xl border border-white/12 bg-white/[0.055] p-5 text-left shadow-[0_10px_30px_-24px_rgba(0,0,0,.8)] backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-white/25 hover:bg-white/[0.09] ${r.active ? "" : "opacity-55"}`}
     >
-      <span className="text-[10px] font-semibold uppercase tracking-widest text-primary/70">{String(r.name).startsWith("Extra ·") ? "Extra" : "Package"}{r.active ? "" : " · hidden"}</span>
-      <span className="mt-3 block font-heading text-base font-bold leading-snug tracking-tight text-primary-deep">{r.name.replace(/^Extra · /, "")}</span>
-      <span className="mt-2 font-heading text-2xl font-bold tabular-nums tracking-tight text-primary-deep md:text-[1.7rem]">
-        {money(r.price)}<span className="text-xs font-medium text-muted-foreground">{suffix[r.billing] ?? ""}</span>
+      <span className="text-[10px] font-semibold uppercase tracking-widest text-[#B7C2C4]">{String(r.name).startsWith("Extra ·") ? "Extra" : "Package"}{r.active ? "" : " · hidden"}</span>
+      <span className="mt-3 block font-heading text-base font-bold leading-snug tracking-tight text-[#F5F1E8]">{r.name.replace(/^Extra · /, "")}</span>
+      <span className="mt-2 font-heading text-2xl font-bold tabular-nums tracking-tight text-[#F5F1E8] md:text-[1.7rem]">
+        {money(r.price)}<span className="text-xs font-medium text-[#F5F1E8]/65">{suffix[r.billing] ?? ""}</span>
       </span>
-      <span className="mt-3 text-[11px] font-semibold text-primary underline-offset-4 group-hover:underline">Tap to view · edit</span>
+      <span className="mt-3 text-[11px] font-semibold text-[#DCE9E5] underline-offset-4 group-hover:underline">Tap to view · edit</span>
     </button>
   );
 
@@ -58,7 +58,7 @@ function Pricing() {
 
   const Grid = ({ list, title }: { list: Any[]; title: string }) => list.length === 0 ? null : (
     <section className="mb-10">
-      <h2 className="mb-4 font-heading text-lg font-bold tracking-tight text-primary-deep">{title}</h2>
+      <h2 className="mb-4 font-heading text-lg font-bold tracking-tight text-[#F5F1E8]">{title}</h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {list.map((r: Any) => <GlassCard key={r.id} r={r} />)}
       </div>
@@ -82,25 +82,31 @@ function Pricing() {
         </>
       )}
       {detail && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-sm md:items-center md:p-6" onClick={() => setOpenId(null)}>
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-white/70 bg-white/90 p-7 shadow-[0_40px_90px_-20px_rgba(23,75,80,.5)] backdrop-blur-xl md:rounded-3xl" onClick={(e: Any) => e.stopPropagation()}>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#071619]/70 p-0 backdrop-blur-sm md:items-center md:p-6" onClick={() => setOpenId(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={detail.name}
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-white/12 bg-[#12292c] p-7 text-[#F5F1E8] shadow-[0_40px_90px_-20px_rgba(0,0,0,.65)] backdrop-blur-xl md:rounded-3xl"
+            onClick={(e: Any) => e.stopPropagation()}
+          >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="eyebrow">{String(detail.name).startsWith("Extra ·") ? "Extra" : "Package"}</p>
-                <h3 className="mt-1 font-heading text-2xl font-bold tracking-tight text-primary-deep">{detail.name}</h3>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B7C2C4]">{String(detail.name).startsWith("Extra ·") ? "Extra" : "Package"}</p>
+                <h3 className="mt-1.5 font-heading text-2xl font-bold tracking-tight text-[#F5F1E8]">{detail.name}</h3>
               </div>
-              <button type="button" onClick={() => setOpenId(null)} className="rounded-full p-1.5 text-muted-foreground transition hover:bg-accent hover:text-primary" aria-label="Close"><X className="h-5 w-5" /></button>
+              <button type="button" onClick={() => setOpenId(null)} className="rounded-full p-1.5 text-[#F5F1E8]/60 transition hover:bg-white/10 hover:text-[#F5F1E8]" aria-label="Close"><X className="h-5 w-5" /></button>
             </div>
-            <p className="mt-4 font-heading text-4xl font-bold tabular-nums tracking-tight text-primary-deep">{money(detail.price)}<span className="text-sm font-medium text-muted-foreground">{suffix[detail.billing] ?? ""}</span></p>
-            {detail.description && <p className="mt-3 text-sm text-muted-foreground">{detail.description}</p>}
+            <p className="mt-4 font-heading text-4xl font-bold tabular-nums tracking-tight text-[#F5F1E8]">{money(detail.price)}<span className="text-sm font-medium text-[#F5F1E8]/65">{suffix[detail.billing] ?? ""}</span></p>
+            {detail.description && <p className="mt-3 text-sm text-[#F5F1E8]/75">{detail.description}</p>}
             {(detail.features ?? []).length > 0 && (
-              <ul className="mt-5 space-y-2">{(detail.features as string[]).map((f: string, i: number) => <li key={i} className="flex gap-2.5 text-sm"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{f}</li>)}</ul>
+              <ul className="mt-5 space-y-2">{(detail.features as string[]).map((f: string, i: number) => <li key={i} className="flex gap-2.5 text-sm text-[#F5F1E8]/85"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#7AD3A5]" />{f}</li>)}</ul>
             )}
-            <p className="mt-5 text-xs text-muted-foreground">{detail.active ? "Offered · shows in proposals" : "Not currently offered"}</p>
-            <div className="mt-6 flex flex-wrap gap-2 border-t border-border/60 pt-5">
+            <p className="mt-5 text-xs text-[#F5F1E8]/60">{detail.active ? "Offered · shows in proposals" : "Not currently offered"}</p>
+            <div className="mt-6 flex flex-wrap gap-2 border-t border-white/10 pt-5">
               <Button onClick={() => open(detail)}><Pencil className="h-4 w-4" /> Edit</Button>
               <Button variant="outline" onClick={() => save.mutate({ id: detail.id, active: !detail.active })}>{detail.active ? "Hide from proposals" : "Offer this"}</Button>
-              <Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => { if (confirm("Delete package?")) { remove.mutate(detail.id); setOpenId(null); } }}><Trash2 className="h-4 w-4" /> Delete</Button>
+              <Button variant="ghost" className="text-[#F2907F] hover:bg-[#F2907F]/10 hover:text-[#F2907F]" onClick={() => { if (confirm("Delete package?")) { remove.mutate(detail.id); setOpenId(null); } }}><Trash2 className="h-4 w-4" /> Delete</Button>
             </div>
           </div>
         </div>

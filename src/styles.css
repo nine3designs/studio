@@ -356,6 +356,30 @@ body:has(.studio-main) { background-color: #272b2b; }
 .studio-main .bg-accent\/50,
 .studio-main .bg-accent { background-color: rgba(255, 255, 255, 0.07) !important; }
 
+/* safety net: any light-opacity surface left over from the light theme must read
+   as dark glass, otherwise pale ink lands on a near-white card (pricing bug) */
+.studio-main .bg-white\/40,
+.studio-main .bg-white\/45,
+.studio-main .bg-white\/50,
+.studio-main .bg-white\/55,
+.studio-main .bg-white\/60,
+.studio-main .bg-white\/65,
+.studio-main .bg-white\/90,
+.studio-main .bg-white\/95,
+.studio-main .bg-cream\/60,
+.studio-main .bg-cream\/70,
+.studio-main .bg-cream\/80 {
+  background-color: var(--n3-surface) !important;
+  border-color: var(--n3-line) !important;
+  color: var(--n3-ink);
+}
+
+/* primary at partial opacity reads as muddy teal on dark; lift it to mist */
+.studio-main .text-primary\/60,
+.studio-main .text-primary\/70,
+.studio-main .text-primary\/80,
+.studio-main .text-primary\/90 { color: var(--n3-mist) !important; }
+
 /* lines */
 .studio-main .border,
 .studio-main [class*="border-white/"],
