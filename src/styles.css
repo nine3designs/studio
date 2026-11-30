@@ -200,17 +200,17 @@ body {
 
 /* ---- Portal loader + hero buttons ---- */
 .load-glass {
-  background: rgba(255,255,255,.55);
+  background: rgba(245,241,232,.06);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-color: rgba(23,75,80,.08);
-  box-shadow: 0 20px 60px rgba(23,75,80,.12);
+  border-color: rgba(245,241,232,.16);
+  box-shadow: 0 20px 60px rgba(0,0,0,.42);
   animation: loadpulse 2.4s ease-in-out infinite;
 }
-@keyframes loadpulse { 0%,100% { transform: translateY(0); box-shadow: 0 20px 60px rgba(23,75,80,.12); } 50% { transform: translateY(-6px); box-shadow: 0 30px 70px rgba(23,75,80,.18); } }
-.load-bar { width: 210px; height: 6px; border-radius: 999px; background: rgba(23,75,80,.12); overflow: hidden; }
-.load-bar span { display: block; height: 100%; width: 40%; border-radius: 999px; background: linear-gradient(90deg, #174B50, #B7C2C4, #174B50); animation: loadslide 1.4s ease-in-out infinite; }
-@keyframes loadslide { 0% { transform: translateX(-110%); } 100% { transform: translateX(360%); } }
+@keyframes loadpulse { 0%,100% { transform: translateY(0); box-shadow: 0 20px 60px rgba(0,0,0,.42); } 50% { transform: translateY(-6px); box-shadow: 0 30px 70px rgba(0,0,0,.52); } }
+.load-bar { width: 200px; height: 4px; border-radius: 999px; background: rgba(245,241,232,.14); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(245,241,232,.08); }
+.load-bar span { display: block; height: 100%; width: 42%; border-radius: 999px; background: linear-gradient(90deg, rgba(232,178,92,0), #E8B25C 30%, #DCE9E5 70%, rgba(220,233,229,0)); animation: loadslide 1.5s cubic-bezier(.45,0,.55,1) infinite; }
+@keyframes loadslide { 0% { transform: translateX(-115%); } 100% { transform: translateX(340%); } }
 .hero-btn { border-radius: 999px; transition: transform .2s ease, box-shadow .2s ease, background .2s ease; box-shadow: 0 8px 30px rgba(0,0,0,.25); }
 .hero-btn:hover { transform: translateY(-2px); box-shadow: 0 14px 40px rgba(0,0,0,.35); }
 @media (prefers-reduced-motion: reduce) { .load-bar span, .load-glass, .fx-modal { animation: none !important; } }
@@ -247,23 +247,51 @@ body {
 .studio-main input, .studio-main select, .studio-main textarea { border-radius: .65rem !important; }
 .studio-main .btn-rounded, .studio-main button[class*="rounded"] { transition: transform .15s ease, box-shadow .2s ease; }
 
+/* Portal loader — dark studio vibe (loading screen only) */
+.portal-load {
+  position: relative; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  overflow: hidden; color: #F5F1E8;
+  background: linear-gradient(165deg, #0A2B31 0%, #123E42 38%, #174B50 66%, #272B2B 100%);
+}
+.portal-load::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(640px 440px at 50% 20%, rgba(183,194,196,.20), transparent 62%),
+    radial-gradient(520px 380px at 88% 6%, rgba(122,211,165,.10), transparent 60%),
+    radial-gradient(560px 400px at 10% 96%, rgba(232,178,92,.12), transparent 62%);
+}
+.portal-load-grid {
+  position: absolute; inset: 0; pointer-events: none; opacity: .07;
+  background-image: linear-gradient(#DCE9E5 1px, transparent 1px), linear-gradient(90deg, #DCE9E5 1px, transparent 1px);
+  background-size: 58px 58px;
+  -webkit-mask: radial-gradient(circle at 50% 45%, #000 0%, transparent 72%);
+  mask: radial-gradient(circle at 50% 45%, #000 0%, transparent 72%);
+}
+.portal-load-inner { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.portal-load-brand { font-family: "Jost", sans-serif; font-size: .6rem; font-weight: 500; letter-spacing: .34em; text-transform: uppercase; color: rgba(245,241,232,.5); }
+.load-eyebrow { font-family: "Jost", sans-serif; font-size: .68rem; font-weight: 500; letter-spacing: .32em; text-transform: uppercase; color: #DCE9E5 !important; }
+.portal-load-foot { position: absolute; bottom: 26px; z-index: 1; font-size: .68rem; letter-spacing: .06em; color: rgba(245,241,232,.34); }
+
 /* Portal loader orb */
 .load-orb {
   width: 10.5rem; height: 10.5rem;
-  background: radial-gradient(circle at 30% 25%, rgba(255,255,255,.85), rgba(255,255,255,.45));
+  background: radial-gradient(circle at 32% 24%, rgba(245,241,232,.20), rgba(23,75,80,.55) 58%, rgba(9,30,34,.92));
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 30px 80px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.35);
+  box-shadow: 0 30px 80px rgba(0,0,0,.55), inset 0 0 0 1px rgba(245,241,232,.18), inset 0 1px 0 rgba(245,241,232,.3);
 }
+.load-orb img { filter: drop-shadow(0 6px 20px rgba(0,0,0,.5)); }
 .load-orb::before {
   content: ""; position: absolute; inset: -9px; border-radius: 9999px;
-  background: conic-gradient(from 0deg, #174B50, #B7C2C4, #F5F1E8, #174B50, #B7C2C4);
+  background: conic-gradient(from 0deg, rgba(183,194,196,.15), #DCE9E5, #E8B25C, #B7C2C4, rgba(183,194,196,.15));
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
   animation: orbspeed 1.5s linear infinite;
 }
 @keyframes orbspeed { to { transform: rotate(360deg); } }
+.portal-logo-load { animation: logoPulse 1.6s ease-in-out infinite; }
+@keyframes logoPulse { 0%,100% { opacity: .82; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
 @media (min-width: 768px) { .load-orb { width: 12.5rem; height: 12.5rem; } }
-@media (prefers-reduced-motion: reduce) { .load-orb::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .load-orb::before, .load-orb, .portal-logo-load { animation: none; } }
 
 /* ---- Mobile overflow guards ---- */
 html, body { overflow-x: clip; }

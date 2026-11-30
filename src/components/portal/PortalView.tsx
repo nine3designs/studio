@@ -13,7 +13,7 @@ import { Empty, StatusBadge } from "@/components/common";
 import { supabase } from "@/integrations/supabase/client";
 import { getPortal, portalAction } from "@/lib/portal.functions";
 import { PMPortal } from "@/components/portal/PMPortal";
-import { effectiveStatus, fmtDate, invoiceTotals, LOGO_MARK_URL, LOGO_WORDMARK_LIGHT_URL, money, type LineItem } from "@/lib/format";
+import { effectiveStatus, fmtDate, invoiceTotals, LOGO_MARK_WHITE_URL, LOGO_WORDMARK_LIGHT_URL, money, type LineItem } from "@/lib/format";
 import { FX_SLOTS, normalizeGraphics } from "@/lib/graphics";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -22,7 +22,7 @@ type Any = any;
 export function PortalView({ token }: { token: string | null }) {
   const fetchPortal = useServerFn(getPortal);
   const q = useQuery({ queryKey: ["portal", token], queryFn: () => fetchPortal({ data: { token } }), retry: false, refetchInterval: 30000, refetchOnWindowFocus: true });
-  if (q.isLoading) return <Shell><PortalLoader /></Shell>;
+  if (q.isLoading) return <PortalLoader />;
   if (q.error) return <Shell><Empty>{(q.error as Error).message}</Empty></Shell>;
   const p = q.data!;
   return (
@@ -1122,16 +1122,20 @@ function ScoreModal({ p, token, onClose }: { p: Any; token: string | null; onClo
 /* ---------------- Portal experience upgrades ---------------- */
 function PortalLoader() {
   return (
-    <div className="flex min-h-[62vh] flex-col items-center justify-center text-center">
-      <div className="load-orb relative flex items-center justify-center rounded-full">
-        <img src={LOGO_MARK_URL} alt="Nine3 Designs" className="portal-logo-load h-16 w-auto md:h-20" style={{ filter: "drop-shadow(0 6px 18px rgba(23,75,80,.35))" }} />
+    <div className="portal-load">
+      <div className="portal-load-grid" aria-hidden="true" />
+      <div className="portal-load-inner">
+        <div className="load-orb relative flex items-center justify-center rounded-full">
+          <img src={LOGO_MARK_WHITE_URL} alt="Nine3 Designs" className="portal-logo-load h-14 w-auto md:h-16" />
+        </div>
+        <p className="portal-load-brand mt-8">Nine3 Designs · Client Portal</p>
+        <p className="load-eyebrow mt-2">Preparing your portal</p>
+        <div className="load-bar mt-5"><span /></div>
       </div>
-      <p className="eyebrow mt-8">Preparing your portal</p>
-      <div className="load-bar mt-4"><span /></div>
+      <p className="portal-load-foot">Powered by Nine3 Designs · Your Vision. Our Design.</p>
     </div>
   );
 }
-
 const CONFETTI_COLORS = ["#174B50", "#B7C2C4", "#7EC8E3", "#F5F1E8", "#0E55AF", "#EFECE5"];
 
 function Confetti({ count = 90 }: { count?: number }) {
