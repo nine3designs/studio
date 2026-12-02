@@ -340,6 +340,27 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
     setAddName("");
   }
 
+  // Copies a 7-day download link so it can be pasted straight into a message.
+  async function copyLink(path: string) {
+    try {
+      const { data, error } = await supabase.storage.from("files").createSignedUrl(path, 604800);
+      if (error || !data?.signedUrl) throw error ?? new Error("Could not create the link");
+      await navigator.clipboard.writeText(data.signedUrl);
+      toast.success("Download link copied · valid for 7 days");
+    } catch (e) { toast.error((e as Error).message); }
+  }
+
+  // Opens a ready-written email so the club hears about a new drop in one tap.
+  function emailFiles() {
+    if (!client?.portal_email) { toast.error("Add a sign-in email to this client first"); return; }
+    const link = client.portal_token ? portalLinkFor(client) : "";
+    const files = gfx.filter((x) => x.path).map((x) => `- ${x.name}${x.fileName ? ` (${x.fileName})` : ""}`);
+    const first = String(client.name ?? "").split(" ")[0] || "there";
+    const subject = `New matchday graphics · ${f.venue === "home" ? "vs" : "away at"} ${f.opponent} · ${fmtDate(f.match_date)}`;
+    const lines = [`Hi ${first},`, "", "This week's matchday graphics are ready. Open your portal and tap download on any file:", link, "", ...files, "", "Any problems, just reply to this email.", "", "Thanks,", "Natalie"];
+    window.location.href = `mailto:${client.portal_email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
+  }
+
   const done = gfx.filter((x) => x.done).length;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#071619]/70 backdrop-blur-sm md:items-center md:p-6" onClick={onClose}>
@@ -361,8 +382,10 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
               <div className="flex items-center gap-3">
                 <button type="button" aria-label={x.done ? "Mark as to-do" : "Tick off"} onClick={() => toggle(i)} className={`shrink-0 rounded-full border p-1 transition ${x.done ? "border-[#7AD3A5] bg-[#7AD3A5] text-[#0F3033]" : "border-muted-foreground/40 text-muted-foreground hover:border-primary hover:text-primary"}`}><Check className="h-3.5 w-3.5" /></button>
                 <span className={`min-w-0 flex-1 truncate text-sm font-medium ${x.done ? "text-muted-foreground" : ""}`}>{x.name}</span>
+                {x.done && !x.path && !x.text && <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">No file</span>}
                 {x.by === "client" && <span className="shrink-0 rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-success">From client</span>}
                 {x.path && <button type="button" onClick={() => openFile(x.path)} className="flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success transition hover:bg-success/20"><Download className="h-3 w-3 shrink-0" /> <span className="max-w-[7.5rem] truncate">{x.fileName ?? "View"}</span></button>}
+                {x.path && <button type="button" onClick={() => copyLink(x.path)} title="Copy a download link you can send on" className="shrink-0 rounded-full border border-border/60 px-2 py-1 text-[11px] font-semibold text-muted-foreground transition hover:border-primary hover:text-primary">Link</button>}
                 <label className="cursor-pointer rounded-full border border-border/60 p-1.5 text-muted-foreground transition hover:border-primary hover:text-primary" title="Upload graphic">
                   {busyIdx === i ? <span className="block h-3.5 w-3.5 animate-pulse rounded-full bg-primary/40" /> : <Upload className="h-3.5 w-3.5" />}
                   <input type="file" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) upload(i, file); e.target.value = ""; }} />
@@ -381,6 +404,7 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
         </form>
         <div className="mt-6 flex flex-wrap gap-2 border-t border-border/60 pt-5">
           {client?.portal_token && <a href={portalLinkFor(client)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white transition hover:bg-primary-deep">Open portal <ExternalLink className="h-4 w-4" /></a>}
+          {client?.portal_email && <button type="button" onClick={emailFiles} className="inline-flex items-center gap-2 rounded-full border border-border/60 px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:border-primary hover:text-primary">Email the files</button>}
           <Button variant="ghost" onClick={onClose} className="text-muted-foreground hover:bg-accent hover:text-primary">Done</Button>
         </div>
       </div>

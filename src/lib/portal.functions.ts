@@ -38,6 +38,28 @@ export const getPortal = createServerFn({ method: "POST" })
     const { client, admin } = await resolveClient(data);
     const cid = client.id;
     const grab = async (q: PromiseLike<Any>) => { try { const r = await q; return (r as Any).data ?? []; } catch { return []; } };
+    // Turns a stored reference (storage path, bucket-prefixed path or full URL) into a working link.
+    const signPath = async (raw: string) => {
+      const clean = String(raw).replace(/^\/+/, "").trim();
+      const candidates = [...new Set([clean, clean.replace(/^files\//i, ""), clean.replace(/^deliverables\//i, "")])].filter(Boolean);
+      for (const c of candidates) {
+        const { data } = await admin.storage.from("files").createSignedUrl(c, 3600);
+        if (data?.signedUrl) return data.signedUrl;
+      }
+      return null;
+    };
+    const resolveRef = async (path?: string | null, url?: string | null): Promise<string | null> => {
+      const ref = String(path ?? "").trim();
+      if (ref) {
+        if (/^(https?:|data:)/i.test(ref)) return ref;
+        const signed = await signPath(ref);
+        if (signed) return signed;
+      }
+      const fallback = String(url ?? "").trim();
+      if (!fallback) return null;
+      if (/^(https?:|data:)/i.test(fallback)) return fallback;
+      return signPath(fallback);
+    };
     const [onb, projects, files, invoices, proposals, fixtures, tasks, activity, board, time] = await Promise.all([
       admin.from("onboarding_items").select("*").eq("client_id", cid).order("position"),
       admin.from("projects").select("id, name, description, status, due_date, milestones(id, title, due_date, done, position)").eq("client_id", cid).order("created_at", { ascending: false }),
@@ -51,22 +73,18 @@ export const getPortal = createServerFn({ method: "POST" })
       grab(admin.from("time_entries").select("*").eq("client_id", cid).order("created_at", { ascending: false })),
     ]);
     const deliverables = await Promise.all((files.data ?? []).map(async (f) => {
-      let url: string | null = null;
-      if (f.file_path && (f.file_path.startsWith("http") || f.file_path.startsWith("data:"))) url = f.file_path;
-      else if (f.file_path) url = (await admin.storage.from("files").createSignedUrl(f.file_path, 3600)).data?.signedUrl ?? null;
+      const url: string | null = await resolveRef(f.file_path, (f as Any).file_url ?? null);
       const history = await Promise.all((((f as Any).history as Any[]) ?? []).map(async (h) => {
-        let hurl: string | null = null;
-        if (h?.path && (h.path.startsWith("http") || h.path.startsWith("data:"))) hurl = h.path;
-        else if (h?.path) hurl = (await admin.storage.from("files").createSignedUrl(h.path, 3600)).data?.signedUrl ?? null;
+        const hurl: string | null = await resolveRef(h?.path, h?.url ?? null);
         return { ...h, url: hurl };
       }));
       return { ...f, url, history };
     }));
     const fixtureRows = await Promise.all((fixtures.data ?? []).map(async (fx) => {
       const graphics = await Promise.all((((fx as Any).graphics as Any[]) ?? []).map(async (g: Any) => {
-        if (!g?.path) return g;
-        const u: string | null = String(g.path).startsWith("http") ? g.path : (await admin.storage.from("files").createSignedUrl(g.path, 3600)).data?.signedUrl ?? null;
-        return { ...g, url: u };
+        const u: string | null = await resolveRef(g?.path, g?.url ?? null);
+        if (!u) return g;
+        return { ...g, url: u, done: true };
       }));
       return { ...fx, graphics: normalizeGraphics(graphics) };
     }));

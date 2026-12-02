@@ -175,8 +175,8 @@ function useAct(token: string | null) {
   };
 }
 
-const Section = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="rounded-md border bg-card p-5"><h2 className="mb-4 font-heading font-semibold text-primary-deep">{title}</h2>{children}</section>
+const Section = ({ title, id, children }: { title: string; id?: string; children: ReactNode }) => (
+  <section id={id} className="rounded-md border bg-card p-5"><h2 className="mb-4 font-heading font-semibold text-primary-deep">{title}</h2>{children}</section>
 );
 
 /* ---------------- Standard portal ---------------- */
@@ -622,6 +622,11 @@ function SportsPortal({ p, token }: { p: Any; token: string | null }) {
   const nextKit = next ? (next.venue === "home" ? p.client.home_kit : p.client.away_kit) : null;
   const nextGfx = next ? ((next.graphics ?? []) as { name: string; done: boolean }[]) : [];
   const gfxDone = nextGfx.filter((x) => x.done).length;
+  // Recent studio drops so the club can see at a glance that new files are waiting.
+  const newFiles = (p.activity ?? [])
+    .filter((a: Any) => a.actor === "studio" && /(studio added|uploaded|shared)/i.test(String(a.message ?? "")))
+    .filter((a: Any) => Date.now() - new Date(a.created_at).getTime() < 14 * 86400000)
+    .slice(0, 2);
 
   const tabs = [
     { v: "fixtures", l: "FIXTURES" },
@@ -680,6 +685,22 @@ function SportsPortal({ p, token }: { p: Any; token: string | null }) {
           <Check className="h-5 w-5 text-emerald-300" />
         </div>
       )}
+      {newFiles.length > 0 && (
+        <div className="portal-fade flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#FFD520]/35 bg-[#FFD520]/10 px-5 py-4 backdrop-blur">
+          <div className="min-w-0">
+            <p className="text-sm font-bold uppercase tracking-widest" style={{ color: "#FFD520" }}>New files from Nine3</p>
+            <p className="mt-0.5 truncate text-xs text-white/75">{newFiles[0].message}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => { setTab("fixtures"); setTimeout(() => document.getElementById("matchday-files")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); }}
+            className="flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-widest"
+            style={{ background: "#FFD520", color: "#0A1E38" }}
+          >
+            <Download className="h-3.5 w-3.5" /> Download
+          </button>
+        </div>
+      )}
 
       {!next && <NotifBell p={p} bare />}
       {pickFx && (
@@ -730,7 +751,7 @@ function SportsPortal({ p, token }: { p: Any; token: string | null }) {
             </div>
             <Kit label="Kit colours" k={p.client.home_kit} away={p.client.away_kit} />
           </div>
-          <Section title="Upcoming fixtures">
+          <Section title="Upcoming fixtures" id="matchday-files">
             {upcoming.length === 0 ? <Empty>No upcoming fixtures.</Empty> : (
               <>
                 <ul className="grid gap-3 sm:grid-cols-2">{(showAllFx ? upcoming : upcoming.slice(0, 2)).map((f: Any) => <Fixture key={f.id} f={f} client={p.client} onOpen={() => setOpenFx(f)} />)}</ul>
@@ -935,7 +956,11 @@ function FxModal({ f, token, onClose }: { f: Any; token: string | null; onClose:
           <p className="text-xs font-semibold uppercase tracking-wider text-white/60">Matchday graphics</p>
           <p className="mt-1 text-xs text-muted-foreground">Upload or download each week\u2019s graphics here \u00b7 both the club and the studio use these slots.</p>
           <ul className="mt-3 space-y-2">
-            {(normalizeGraphics(f.graphics) as Any[]).filter((x) => FX_SLOTS.includes(x.name)).map((x) => {
+            {((normalizeGraphics(f.graphics) as Any[]).slice().sort((a: Any, b: Any) => {
+              const ai = FX_SLOTS.indexOf(a.name);
+              const bi = FX_SLOTS.indexOf(b.name);
+              return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+            })).map((x) => {
               const isSheet = x.name === "Team sheet";
               const hasFile = !!x.url;
               const hasSomething = x.done || hasFile || !!x.text;
