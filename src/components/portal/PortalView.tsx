@@ -688,6 +688,7 @@ function SportsPortal({ p, token }: { p: Any; token: string | null }) {
   const [openFx, setOpenFx] = useState<Any | null>(null);
   const [tab, setTab] = useState(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab")) || "fixtures");
   const [showAllFx, setShowAllFx] = useState(false);
+  const [showAllPast, setShowAllPast] = useState(false);
   const [reqOpen, setReqOpen] = useState(false);
   const [scoreOpen, setScoreOpen] = useState(false);
   const [pickFx, setPickFx] = useState(false);
@@ -847,7 +848,12 @@ function SportsPortal({ p, token }: { p: Any; token: string | null }) {
           </Section>
           {past.length > 0 && (
             <Section title="Previous fixtures">
-              <ul className="grid gap-3 sm:grid-cols-2">{past.map((f: Any) => <Fixture key={f.id} f={f} client={p.client} onOpen={() => setOpenFx(f)} />)}</ul>
+              <ul className="grid gap-3 sm:grid-cols-2">{(showAllPast ? past : past.slice(0, 1)).map((f: Any) => <Fixture key={f.id} f={f} client={p.client} onOpen={() => setOpenFx(f)} />)}</ul>
+              {past.length > 1 && (
+                <button type="button" onClick={() => setShowAllPast(!showAllPast)} className="mt-3 w-full rounded-md border bg-card px-4 py-2.5 text-sm font-medium text-primary transition hover:bg-cream">
+                  {showAllPast ? "Show latest only" : `Show ${past.length - 1} earlier fixture${past.length - 1 === 1 ? "" : "s"}`}
+                </button>
+              )}
             </Section>
           )}
         </TabsContent>
@@ -1038,9 +1044,11 @@ function FxModal({ f, token, onClose }: { f: Any; token: string | null; onClose:
 
         <div className="mt-5">
           <p className="text-xs font-semibold uppercase tracking-wider text-white/60">Matchday graphics</p>
-          <p className="mt-1 text-xs text-muted-foreground">Upload or download each week\u2019s graphics here \u00b7 both the club and the studio use these slots.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Upload or download each week’s graphics here · both the club and the studio use these slots.</p>
           <ul className="mt-3 space-y-2">
             {((normalizeGraphics(f.graphics) as Any[]).slice().sort((a: Any, b: Any) => {
+              // Anything you can actually download comes first, then the usual slot order.
+              if (!!a.url !== !!b.url) return a.url ? -1 : 1;
               const ai = FX_SLOTS.indexOf(a.name);
               const bi = FX_SLOTS.indexOf(b.name);
               return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
@@ -1053,7 +1061,7 @@ function FxModal({ f, token, onClose }: { f: Any; token: string | null; onClose:
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-white">{x.name}</p>
                     <p className="text-[11px] text-white/50">
-                      {hasFile ? `Ready to download${x.by === "client" ? " \u00b7 added by you" : " \u00b7 from Nine3"}` : isSheet && x.text ? "Info added" : hasSomething ? "Marked ready" : "Waiting"}
+                      {hasFile ? `Ready to download${x.by === "client" ? " · added by you" : " · from Nine3"}` : isSheet && x.text ? "Info added" : hasSomething ? "Marked ready" : "Waiting"}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
@@ -1076,7 +1084,7 @@ function FxModal({ f, token, onClose }: { f: Any; token: string | null; onClose:
                           if (!r) { setBusy(false); return; }
                           const { error } = await supabase.storage.from("files").uploadToSignedUrl(r.path, r.uploadToken, file);
                           if (error) { toast.error(error.message); setBusy(false); return; }
-                          await act({ type: "fixtureGraphic", id: f.id, slot: x.name, path: r.path, fileName: file.name }, `${x.name} uploaded \u00b7 saved to this fixture`);
+                          await act({ type: "fixtureGraphic", id: f.id, slot: x.name, path: r.path, fileName: file.name }, `${x.name} uploaded · saved to this fixture`);
                           setBusy(false);
                         }} />
                       </label>
@@ -1090,7 +1098,7 @@ function FxModal({ f, token, onClose }: { f: Any; token: string | null; onClose:
         </div>
 
         <div className="mt-5 space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-white/60">Team sheet \u00b7 squad list & notes</label>
+          <label className="text-xs font-semibold uppercase tracking-wider text-white/60">Team sheet · squad list & notes</label>
           <Textarea rows={4} value={text} onChange={(e: Any) => setText(e.target.value)} placeholder="Squad list, formations, availability, kick-off notes…" className="fx-sheet-input" />
         </div>
         <label className="mt-4 flex cursor-pointer flex-wrap items-center gap-2">

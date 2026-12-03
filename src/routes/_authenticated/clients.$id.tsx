@@ -285,7 +285,7 @@ function Sports({ client }: { client: any }) {
       if (error) throw new Error(error.message || "The file did not upload.");
       await studioSetGraphic({ data: { fixtureId: f.id, slot, path: up.path, fileName: file.name, done: true } });
       qc.invalidateQueries();
-      toast.success(`${slot} uploaded \u00b7 live on the portal`);
+      toast.success(`${slot} uploaded · live on the portal`);
     } catch (e) { toast.error((e as Error).message); }
   }
 

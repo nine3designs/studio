@@ -71,7 +71,7 @@ export function ProposalDocument({ meta, body, ref }: { meta: DocMeta; body: str
       {/* price line */}
       {meta.priceTotal && (
         <h2 className="doc-h2 mt-8 text-center !text-[20px]" style={{ color: INK }}>
-          {meta.project ? `${meta.project} \u00b7 ` : ""}{meta.priceTotal}
+          {meta.project ? `${meta.project} · ` : ""}{meta.priceTotal}
         </h2>
       )}
 
