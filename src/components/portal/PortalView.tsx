@@ -581,6 +581,48 @@ function NotifBell({ p, dark, bare }: { p: Any; dark?: boolean; bare?: boolean }
   );
 }
 
+// Mobile-first list of every downloadable matchday file, latest first.
+function MatchdayFiles({ fixtures, onOpen }: { fixtures: Any[]; onOpen: (f: Any) => void }) {
+  const files = fixtures.flatMap((f: Any) =>
+    ((f.graphics ?? []) as Any[])
+      .filter((g: Any) => g && g.url && g.name !== "Team sheet")
+      .map((g: Any) => ({ ...g, fixture: f })),
+  );
+  if (files.length === 0) {
+    return <p className="text-sm text-muted-foreground">Nothing here yet · the moment Nine3 adds a graphic it appears here, ready to save to your phone.</p>;
+  }
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {files.map((g: Any, i: number) => {
+        const name = String(g.fileName ?? g.name ?? "file");
+        const image = /\.(png|jpe?g|webp|gif|avif)$/i.test(name) || /\.(png|jpe?g|webp|gif|avif)$/i.test(String(g.url ?? ""));
+        return (
+          <li key={`${g.fixture.id}-${g.name}-${i}`} className="rounded-2xl border border-white/12 bg-white/[0.05] p-3 backdrop-blur">
+            <div className="flex items-center gap-3">
+              {image ? (
+                <img src={g.url} alt={g.name} loading="lazy" className="h-16 w-16 shrink-0 rounded-xl border border-white/10 object-cover" />
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06]"><FileText className="h-6 w-6 text-white/70" /></div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-heading text-base font-semibold text-white">{g.name}</p>
+                <p className="truncate text-xs text-white/60">{g.fixture.venue === "home" ? "vs" : "away at"} {g.fixture.opponent}</p>
+                <p className="truncate text-[11px] text-white/40">{fmtDate(g.fixture.match_date)}{g.by === "client" ? " · added by you" : " · from Nine3"}</p>
+              </div>
+            </div>
+            <div className="mt-3 flex gap-2">
+              <a href={g.downloadUrl ?? g.url} download={name} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold uppercase tracking-widest" style={{ background: "#FFD520", color: "#0A1E38" }}>
+                <Download className="h-4 w-4" /> Download
+              </a>
+              <button type="button" onClick={() => onOpen(g.fixture)} className="shrink-0 rounded-xl border border-white/15 px-3 py-3 text-xs font-semibold text-white/70 transition hover:bg-white/10 hover:text-white">Fixture</button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function SportsPortal({ p, token }: { p: Any; token: string | null }) {
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = p.fixtures.filter((f: Any) => f.match_date >= today);
@@ -739,6 +781,9 @@ function SportsPortal({ p, token }: { p: Any; token: string | null }) {
         </TabsList>
 
         <TabsContent value="fixtures" className="mt-0 space-y-8">
+          <Section title="Your files" id="matchday-files">
+            <MatchdayFiles fixtures={[...upcoming, ...past.slice(-8)]} onOpen={setOpenFx} />
+          </Section>
           <div className="grid gap-6 md:grid-cols-2">
             <div className="rounded-md border bg-card p-5">
               <p className="eyebrow mb-3">Quick actions</p>
@@ -751,7 +796,7 @@ function SportsPortal({ p, token }: { p: Any; token: string | null }) {
             </div>
             <Kit label="Kit colours" k={p.client.home_kit} away={p.client.away_kit} />
           </div>
-          <Section title="Upcoming fixtures" id="matchday-files">
+          <Section title="Upcoming fixtures">
             {upcoming.length === 0 ? <Empty>No upcoming fixtures.</Empty> : (
               <>
                 <ul className="grid gap-3 sm:grid-cols-2">{(showAllFx ? upcoming : upcoming.slice(0, 2)).map((f: Any) => <Fixture key={f.id} f={f} client={p.client} onOpen={() => setOpenFx(f)} />)}</ul>
@@ -862,7 +907,7 @@ function Kit({ label, k, away }: { label: string; k: Any; away?: Any }) {
 }
 
 function Fixture({ f, client, onOpen }: { f: Any; client?: Any; onOpen?: () => void }) {
-  const g = (f.graphics ?? []) as { name: string; done: boolean; url?: string }[];
+  const g = (f.graphics ?? []) as { name: string; done: boolean; url?: string; downloadUrl?: string; fileName?: string; by?: string; text?: string }[];
   const sheet = g.find((x) => x && x.name === "Team sheet") ?? null;
   const chips = g.filter((x) => x && x.name !== "Team sheet");
   const done = chips.filter((x) => x.done).length;
@@ -900,7 +945,7 @@ function Fixture({ f, client, onOpen }: { f: Any; client?: Any; onOpen?: () => v
         </div>
         <div className="mt-2.5 flex flex-wrap gap-1.5">{chips.map((x, i) => (
           x.done && x.url ? (
-            <a key={i} href={x.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-1 text-xs font-medium text-success transition-transform hover:scale-105" title="Tap to download">
+            <a key={i} href={x.downloadUrl ?? x.url} download={x.fileName ?? x.name} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-1 text-xs font-medium text-success transition-transform hover:scale-105" title="Tap to download">
               <Download className="h-3 w-3" />{x.name}
             </a>
           ) : (
@@ -974,7 +1019,7 @@ function FxModal({ f, token, onClose }: { f: Any; token: string | null; onClose:
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {hasFile && (
-                      <a href={x.url} target="_blank" rel="noreferrer" onClick={(e: Any) => e.stopPropagation()} className="flex items-center gap-1 rounded-full bg-success/15 px-3 py-1.5 text-xs font-semibold text-success transition-transform hover:scale-105">
+                      <a href={x.downloadUrl ?? x.url} download={x.fileName ?? x.name} target="_blank" rel="noreferrer" onClick={(e: Any) => e.stopPropagation()} className="flex items-center gap-1 rounded-full bg-success/15 px-3 py-2 text-xs font-semibold text-success transition-transform hover:scale-105">
                         <Download className="h-3.5 w-3.5" /> Download
                       </a>
                     )}

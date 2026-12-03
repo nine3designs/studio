@@ -60,6 +60,20 @@ export const getPortal = createServerFn({ method: "POST" })
       if (/^(https?:|data:)/i.test(fallback)) return fallback;
       return signPath(fallback);
     };
+    // Force-download link: the extra ?download= name makes iPhones save the file instead of opening it.
+    const resolveDownload = async (path?: string | null, url?: string | null, name?: string | null): Promise<string | null> => {
+      const ref = String(path ?? "").trim();
+      const label = String(name ?? "").trim() || null;
+      if (ref && !/^(https?:|data:)/i.test(ref)) {
+        const clean = ref.replace(/^\/+/, "");
+        const candidates = [...new Set([clean, clean.replace(/^files\//i, ""), clean.replace(/^deliverables\//i, "")])].filter(Boolean);
+        for (const c of candidates) {
+          const { data } = await admin.storage.from("files").createSignedUrl(c, 3600, label ? { download: label } : undefined);
+          if (data?.signedUrl) return data.signedUrl;
+        }
+      }
+      return resolveRef(path, url);
+    };
     const [onb, projects, files, invoices, proposals, fixtures, tasks, activity, board, time] = await Promise.all([
       admin.from("onboarding_items").select("*").eq("client_id", cid).order("position"),
       admin.from("projects").select("id, name, description, status, due_date, milestones(id, title, due_date, done, position)").eq("client_id", cid).order("created_at", { ascending: false }),
@@ -74,17 +88,19 @@ export const getPortal = createServerFn({ method: "POST" })
     ]);
     const deliverables = await Promise.all((files.data ?? []).map(async (f) => {
       const url: string | null = await resolveRef(f.file_path, (f as Any).file_url ?? null);
+      const downloadUrl: string | null = await resolveDownload(f.file_path, (f as Any).file_url ?? null, f.file_name ?? f.title);
       const history = await Promise.all((((f as Any).history as Any[]) ?? []).map(async (h) => {
         const hurl: string | null = await resolveRef(h?.path, h?.url ?? null);
         return { ...h, url: hurl };
       }));
-      return { ...f, url, history };
+      return { ...f, url, downloadUrl, history };
     }));
     const fixtureRows = await Promise.all((fixtures.data ?? []).map(async (fx) => {
       const graphics = await Promise.all((((fx as Any).graphics as Any[]) ?? []).map(async (g: Any) => {
         const u: string | null = await resolveRef(g?.path, g?.url ?? null);
         if (!u) return g;
-        return { ...g, url: u, done: true };
+        const dl: string | null = await resolveDownload(g?.path, g?.url, g?.fileName ?? g?.name);
+        return { ...g, url: u, downloadUrl: dl ?? u, done: true };
       }));
       return { ...fx, graphics: normalizeGraphics(graphics) };
     }));

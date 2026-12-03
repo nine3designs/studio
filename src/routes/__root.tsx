@@ -115,6 +115,31 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  // After a fresh deploy the browser can hold an old page pointing at chunk files that
+  // no longer exist, which shows a blank screen on phones. Reload once to pick up the new build.
+  useEffect(() => {
+    const KEY = "nine3-chunk-reload";
+    const isChunkError = (msg: string) => /dynamically imported module|Importing a module script failed|Loading chunk|ChunkLoadError/i.test(msg);
+    const onError = (e: ErrorEvent) => {
+      if (!isChunkError(String(e.message ?? ""))) return;
+      if (sessionStorage.getItem(KEY)) return;
+      sessionStorage.setItem(KEY, "1");
+      window.location.reload();
+    };
+    const onRejection = (e: PromiseRejectionEvent) => {
+      const msg = String((e.reason && (e.reason.message ?? e.reason)) ?? "");
+      if (!isChunkError(msg)) return;
+      if (sessionStorage.getItem(KEY)) return;
+      sessionStorage.setItem(KEY, "1");
+      window.location.reload();
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
