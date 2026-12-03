@@ -23,11 +23,45 @@ export function PortalView({ token }: { token: string | null }) {
   const fetchPortal = useServerFn(getPortal);
   const q = useQuery({ queryKey: ["portal", token], queryFn: () => fetchPortal({ data: { token } }), retry: false, refetchInterval: 30000, refetchOnWindowFocus: true });
   if (q.isLoading) return <PortalLoader />;
-  if (q.error) return <Shell><Empty>{(q.error as Error).message}</Empty></Shell>;
+  if (q.error) return <PortalError error={q.error} />;
   const p = q.data!;
   return (
     <Shell name={p.client.company || p.client.name} tone={p.client.portal_type === "sports" ? "sports" : p.client.portal_type === "pm" ? "pm" : undefined}>
       {p.client.portal_type === "sports" ? <SportsPortal p={p} token={token} /> : p.client.portal_type === "pm" ? <PMPortal p={p} token={token} /> : <StandardPortal p={p} token={token} />}
+    </Shell>
+  );
+}
+
+// A tab left open across a deploy calls server functions that no longer exist, which shows up
+// as "data is undefined". Reload once to pick up the new build, and never show raw error text.
+function PortalError({ error }: { error: unknown }) {
+  const msg = String((error as Error)?.message ?? error ?? "");
+  const stale = /data is undefined|dynamically imported|ChunkLoadError|Failed to fetch|NetworkError/i.test(msg);
+  useEffect(() => {
+    if (!stale) return;
+    const KEY = "nine3-portal-reload";
+    if (sessionStorage.getItem(KEY)) return;
+    sessionStorage.setItem(KEY, "1");
+    const t = setTimeout(() => window.location.reload(), 900);
+    return () => clearTimeout(t);
+  }, [stale]);
+  return (
+    <Shell>
+      <Empty>
+        <span className="block font-medium text-foreground">
+          {stale ? "Refreshing your portal to pick up the latest version" : "We could not load your portal just now"}
+        </span>
+        <span className="mt-2 block text-sm">
+          {stale ? "This takes a second. If nothing happens, tap the button below." : "Check your connection and try again."}
+        </span>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="mt-4 inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+        >
+          Reload portal
+        </button>
+      </Empty>
     </Shell>
   );
 }
