@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Empty, PageHeader, StatusBadge } from "@/components/common";
 import { FX_SLOTS, normalizeGraphics } from "@/lib/graphics";
 import { db, logActivity, openFile, uploadFile, useRemove, useRows, useSave } from "@/lib/db";
+import { supabase } from "@/integrations/supabase/client";
+import { studioSetGraphic, studioUploadUrl } from "@/lib/studio.functions";
 import { fmtDate, portalLink, portalLinkFor, randomToken } from "@/lib/format";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -273,12 +275,17 @@ function Sports({ client }: { client: any }) {
 
   async function uploadGraphic(f: any, i: number, file: File) {
     try {
-      const path = await uploadFile(client.id, file);
       const graphics = normalizeGraphics(f.graphics);
-      graphics[i] = { ...graphics[i], done: true, path, fileName: file.name };
-      await saveFx.mutateAsync({ id: f.id, graphics });
-      logActivity(client.id, `Uploaded ${graphics[i].name} for ${f.opponent} (matchday)`);
-      toast.success(`${graphics[i].name} uploaded \u00b7 live on the portal`);
+      const slot = String(graphics[i]?.name ?? "");
+      if (!slot) return;
+      // Server-issued upload link plus a server-side write, so the slot can never end up
+      // ticked with no file behind it.
+      const up = await studioUploadUrl({ data: { clientId: client.id, fileName: file.name } });
+      const { error } = await supabase.storage.from("files").uploadToSignedUrl(up.path, up.uploadToken, file);
+      if (error) throw new Error(error.message || "The file did not upload.");
+      await studioSetGraphic({ data: { fixtureId: f.id, slot, path: up.path, fileName: file.name, done: true } });
+      qc.invalidateQueries();
+      toast.success(`${slot} uploaded \u00b7 live on the portal`);
     } catch (e) { toast.error((e as Error).message); }
   }
 

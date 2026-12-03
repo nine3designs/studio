@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/common";
 import { nav as allNav } from "@/components/StudioShell";
 import { logActivity, openFile, uploadFile, useRows, useSave } from "@/lib/db";
+import { studioSetGraphic, studioUploadUrl } from "@/lib/studio.functions";
 import { effectiveStatus, fmtDate, invoiceTotals, money, portalLinkFor } from "@/lib/format";
 
 // Club kit colour helper: shifts a hex colour toward black (amt < 0) or white (amt > 0).
@@ -321,12 +322,19 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
 
   async function upload(i: number, file: File) {
     if (!client) { toast.error("This fixture is not linked to a client, so the file has nowhere to go."); return; }
+    const slot = String(gfx[i]?.name ?? "");
+    if (!slot) return;
     setBusyIdx(i);
     try {
-      const path = await uploadFile(client.id, file);
-      const list = gfx.map((x, j) => j === i ? { ...x, done: true, path, fileName: file.name } : x);
-      const ok = await persist(list, "Graphic uploaded · ticked off");
-      if (ok) await logActivity(f.client_id, `Studio added ${gfx[i]?.name ?? "a graphic"}: ${file.name}`, "studio");
+      // Upload straight to storage through a server-issued link, then let the server write the
+      // slot, so nothing about this depends on the browser's own permissions.
+      const up = await studioUploadUrl({ data: { clientId: client.id, fileName: file.name } });
+      const { error } = await supabase.storage.from("files").uploadToSignedUrl(up.path, up.uploadToken, file);
+      if (error) throw new Error(error.message || "The file did not upload.");
+      const res = await studioSetGraphic({ data: { fixtureId: f.id, slot, path: up.path, fileName: file.name, done: true } });
+      const saved = (res as Any)?.graphics as Any[] | undefined;
+      if (saved) setGfx(saved.map((x) => ({ ...x })));
+      toast.success(`${slot} uploaded · now at the top of the client portal`);
     } catch (e) { toast.error((e as Error).message); }
     setBusyIdx(null);
   }

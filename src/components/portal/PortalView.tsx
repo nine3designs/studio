@@ -623,7 +623,13 @@ function MatchdayFiles({ fixtures, onOpen }: { fixtures: Any[]; onOpen: (f: Any)
       .map((g: Any) => ({ ...g, fixture: f })),
   );
   if (files.length === 0) {
-    return <p className="text-sm text-muted-foreground">Nothing here yet · the moment Nine3 adds a graphic it appears here, ready to save to your phone.</p>;
+    return (
+      <div className="rounded-2xl border border-dashed border-white/20 bg-white/[0.04] px-5 py-6 text-center">
+        <Download className="mx-auto h-6 w-6 text-white/50" />
+        <p className="mt-2 text-sm font-semibold text-white">Your matchday files land here</p>
+        <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-white/55">The moment Nine3 adds a graphic, it appears in this list with a download button. Tap it and the file saves straight to your phone.</p>
+      </div>
+    );
   }
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
@@ -631,24 +637,23 @@ function MatchdayFiles({ fixtures, onOpen }: { fixtures: Any[]; onOpen: (f: Any)
         const name = String(g.fileName ?? g.name ?? "file");
         const image = /\.(png|jpe?g|webp|gif|avif)$/i.test(name) || /\.(png|jpe?g|webp|gif|avif)$/i.test(String(g.url ?? ""));
         return (
-          <li key={`${g.fixture.id}-${g.name}-${i}`} className="rounded-2xl border border-white/12 bg-white/[0.05] p-3 backdrop-blur">
-            <div className="flex items-center gap-3">
-              {image ? (
-                <img src={g.url} alt={g.name} loading="lazy" className="h-16 w-16 shrink-0 rounded-xl border border-white/10 object-cover" />
-              ) : (
-                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06]"><FileText className="h-6 w-6 text-white/70" /></div>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-heading text-base font-semibold text-white">{g.name}</p>
-                <p className="truncate text-xs text-white/60">{g.fixture.venue === "home" ? "vs" : "away at"} {g.fixture.opponent}</p>
-                <p className="truncate text-[11px] text-white/40">{fmtDate(g.fixture.match_date)}{g.by === "client" ? " · added by you" : " · from Nine3"}</p>
+          <li key={`${g.fixture.id}-${g.name}-${i}`} className="overflow-hidden rounded-2xl border border-white/12 bg-white/[0.05] backdrop-blur">
+            {image && <img src={g.url} alt={g.name} loading="lazy" className="h-44 w-full object-cover" />}
+            <div className="p-3">
+              <div className="flex items-center gap-3">
+                {!image && <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06]"><FileText className="h-5 w-5 text-white/70" /></div>}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-heading text-base font-semibold text-white">{g.name}</p>
+                  <p className="truncate text-xs text-white/60">{g.fixture.venue === "home" ? "vs" : "away at"} {g.fixture.opponent}</p>
+                  <p className="truncate text-[11px] text-white/40">{fmtDate(g.fixture.match_date)}{g.by === "client" ? " · added by you" : " · from Nine3"}</p>
+                </div>
               </div>
-            </div>
-            <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex gap-2">
               <a href={g.downloadUrl ?? g.url} download={name} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold uppercase tracking-widest" style={{ background: "#FFD520", color: "#0A1E38" }}>
                 <Download className="h-4 w-4" /> Download
               </a>
               <button type="button" onClick={() => onOpen(g.fixture)} className="shrink-0 rounded-xl border border-white/15 px-3 py-3 text-xs font-semibold text-white/70 transition hover:bg-white/10 hover:text-white">Fixture</button>
+              </div>
             </div>
           </li>
         );
