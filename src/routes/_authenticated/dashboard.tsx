@@ -320,7 +320,7 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
   }
 
   async function upload(i: number, file: File) {
-    if (!client) return;
+    if (!client) { toast.error("This fixture is not linked to a client, so the file has nowhere to go."); return; }
     setBusyIdx(i);
     try {
       const path = await uploadFile(client.id, file);
@@ -376,6 +376,7 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
         <div className="zd-progress mt-4 mb-5"><span style={{ width: `${gfx.length ? (done / gfx.length) * 100 : 0}%` }} /></div>
         {f.notes && <p className="mb-4 rounded-xl bg-accent/50 p-3 text-sm text-muted-foreground">{f.notes}</p>}
         <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Graphics · {done}/{gfx.length} done</p>
+        <p className="mb-3 text-xs text-muted-foreground">Use <span className="font-semibold text-primary">Upload file</span> to attach the finished graphic. Anything with a file shows at the top of the client portal, ready to tap and save.</p>
         <ul className="space-y-2">
           {gfx.map((x, i) => (
             <li key={i} className="rounded-xl border border-border/60 bg-background/70 px-3 py-2.5">
@@ -386,8 +387,8 @@ function MatchdayDialog({ f, client, save, onClose }: { f: Any; client: Any; sav
                 {x.by === "client" && <span className="shrink-0 rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-success">From client</span>}
                 {x.path && <button type="button" onClick={() => openFile(x.path)} className="flex shrink-0 items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success transition hover:bg-success/20"><Download className="h-3 w-3 shrink-0" /> <span className="max-w-[7.5rem] truncate">{x.fileName ?? "View"}</span></button>}
                 {x.path && <button type="button" onClick={() => copyLink(x.path)} title="Copy a download link you can send on" className="shrink-0 rounded-full border border-border/60 px-2 py-1 text-[11px] font-semibold text-muted-foreground transition hover:border-primary hover:text-primary">Link</button>}
-                <label className="cursor-pointer rounded-full border border-border/60 p-1.5 text-muted-foreground transition hover:border-primary hover:text-primary" title="Upload graphic">
-                  {busyIdx === i ? <span className="block h-3.5 w-3.5 animate-pulse rounded-full bg-primary/40" /> : <Upload className="h-3.5 w-3.5" />}
+                <label className="flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition hover:bg-primary/20" title={x.path ? "Replace this file" : "Upload the finished graphic"}>
+                  {busyIdx === i ? <span className="block h-3.5 w-3.5 animate-pulse rounded-full bg-primary/40" /> : <><Upload className="h-3.5 w-3.5" /><span>{x.path ? "Replace" : "Upload file"}</span></>}
                   <input type="file" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) upload(i, file); e.target.value = ""; }} />
                 </label>
                 <button type="button" aria-label="Remove" onClick={() => removeItem(i)} className="rounded-full p-1 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>

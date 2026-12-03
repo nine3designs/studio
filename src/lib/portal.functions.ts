@@ -233,12 +233,14 @@ export const portalAction = createServerFn({ method: "POST" })
       return { ok: true };
     }
     if (a.type === "fixtureGraphic") {
-      const slot = FX_SLOTS.find((x) => x === a.slot);
-      if (!slot || slot === "Team sheet") throw new Error("Choose a valid graphic slot.");
       const { data: fx } = await admin.from("sports_fixtures").select("id, match_date, opponent, graphics").eq("id", a.id).eq("client_id", cid).maybeSingle();
       if (!fx) throw new Error("Fixture not found");
       if (!a.path || !a.path.startsWith(`${cid}/client-`)) throw new Error("Invalid upload");
       const gfx = normalizeGraphics(fx.graphics);
+      // Canonical slots plus any custom slot already on this fixture (e.g. "Match Graphic")
+      const slot = String(a.slot ?? "").slice(0, 80);
+      const known = FX_SLOTS.includes(slot) || gfx.some((g: Any) => g?.name === slot);
+      if (!slot || slot === "Team sheet" || !known) throw new Error("Choose a valid graphic slot.");
       const entry: Any = { name: slot, done: true, path: a.path, fileName: (a.fileName || "graphic").slice(0, 200), by: "client" };
       const i = gfx.findIndex((g: Any) => g.name === slot);
       if (i >= 0) gfx[i] = { ...gfx[i], ...entry }; else gfx.push(entry);
