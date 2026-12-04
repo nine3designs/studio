@@ -38,41 +38,53 @@ export const getPortal = createServerFn({ method: "POST" })
     const { client, admin } = await resolveClient(data);
     const cid = client.id;
     const grab = async (q: PromiseLike<Any>) => { try { const r = await q; return (r as Any).data ?? []; } catch { return []; } };
-    // Turns a stored reference (storage path, bucket-prefixed path or full URL) into a working link.
-    const signPath = async (raw: string) => {
+    // Stored references (storage paths, bucket-prefixed paths or full URLs) become working links.
+    // Every file is signed in a couple of batched calls: the runtime caps outbound requests per
+    // page load, and signing one-by-one used to exhaust that budget, leaving later files with no
+    // link at all. A save link is the same signed URL plus ?download=, so it costs nothing extra.
+    const TTL = 60 * 60 * 6;
+    const isAbsolute = (v: string) => /^(https?:|data:|blob:)/i.test(v);
+    const variants = (raw: string) => {
       const clean = String(raw).replace(/^\/+/, "").trim();
-      const candidates = [...new Set([clean, clean.replace(/^files\//i, ""), clean.replace(/^deliverables\//i, "")])].filter(Boolean);
-      for (const c of candidates) {
-        const { data } = await admin.storage.from("files").createSignedUrl(c, 3600);
-        if (data?.signedUrl) return data.signedUrl;
-      }
-      return null;
+      return [...new Set([clean, clean.replace(/^files\//i, ""), clean.replace(/^deliverables\//i, "")])].filter(Boolean);
     };
-    const resolveRef = async (path?: string | null, url?: string | null): Promise<string | null> => {
-      const ref = String(path ?? "").trim();
-      if (ref) {
-        if (/^(https?:|data:)/i.test(ref)) return ref;
-        const signed = await signPath(ref);
-        if (signed) return signed;
+    const signed = new Map<string, string>();
+    const signBatch = async (refs: (string | null | undefined)[]) => {
+      const wanted = new Set<string>();
+      for (const r of refs) {
+        const ref = String(r ?? "").trim();
+        if (!ref || isAbsolute(ref)) continue;
+        for (const v of variants(ref)) if (!signed.has(v)) wanted.add(v);
       }
+      const list = [...wanted];
+      for (let i = 0; i < list.length; i += 100) {
+        const chunk = list.slice(i, i + 100);
+        try {
+          const { data } = await admin.storage.from("files").createSignedUrls(chunk, TTL);
+          (data ?? []).forEach((d: Any) => {
+            const p = String(d?.path ?? "").replace(/^\/+/, "");
+            if (p && d?.signedUrl) signed.set(p, d.signedUrl);
+          });
+        } catch { /* unresolved references simply show as not ready */ }
+      }
+    };
+    const linkFor = (path?: string | null, url?: string | null): string | null => {
+      const ref = String(path ?? "").trim();
+      if (ref && isAbsolute(ref)) return ref;
+      for (const v of (ref ? variants(ref) : [])) { const s = signed.get(v); if (s) return s; }
       const fallback = String(url ?? "").trim();
       if (!fallback) return null;
-      if (/^(https?:|data:)/i.test(fallback)) return fallback;
-      return signPath(fallback);
+      if (isAbsolute(fallback)) return fallback;
+      for (const v of variants(fallback)) { const s = signed.get(v); if (s) return s; }
+      return null;
     };
-    // Force-download link: the extra ?download= name makes iPhones save the file instead of opening it.
-    const resolveDownload = async (path?: string | null, url?: string | null, name?: string | null): Promise<string | null> => {
-      const ref = String(path ?? "").trim();
-      const label = String(name ?? "").trim() || null;
-      if (ref && !/^(https?:|data:)/i.test(ref)) {
-        const clean = ref.replace(/^\/+/, "");
-        const candidates = [...new Set([clean, clean.replace(/^files\//i, ""), clean.replace(/^deliverables\//i, "")])].filter(Boolean);
-        for (const c of candidates) {
-          const { data } = await admin.storage.from("files").createSignedUrl(c, 3600, label ? { download: label } : undefined);
-          if (data?.signedUrl) return data.signedUrl;
-        }
-      }
-      return resolveRef(path, url);
+    // ?download= on a signed URL makes phones save the file instead of opening a blank tab.
+    const downloadFor = (link: string | null, name?: string | null) => {
+      if (!link) return null;
+      if (!/^https?:/i.test(link)) return link;
+      const label = String(name ?? "").trim();
+      const join = link.includes("?") ? "&" : "?";
+      return label ? `${link}${join}download=${encodeURIComponent(label)}` : `${link}${join}download`;
     };
     const [onb, projects, files, invoices, proposals, fixtures, tasks, activity, board, time] = await Promise.all([
       admin.from("onboarding_items").select("*").eq("client_id", cid).order("position"),
@@ -86,24 +98,27 @@ export const getPortal = createServerFn({ method: "POST" })
       grab(admin.from("board_cards").select("*").eq("client_id", cid).order("position").order("created_at")),
       grab(admin.from("time_entries").select("*").eq("client_id", cid).order("created_at", { ascending: false })),
     ]);
-    const deliverables = await Promise.all((files.data ?? []).map(async (f) => {
-      const url: string | null = await resolveRef(f.file_path, (f as Any).file_url ?? null);
-      const downloadUrl: string | null = await resolveDownload(f.file_path, (f as Any).file_url ?? null, f.file_name ?? f.title);
-      const history = await Promise.all((((f as Any).history as Any[]) ?? []).map(async (h) => {
-        const hurl: string | null = await resolveRef(h?.path, h?.url ?? null);
-        return { ...h, url: hurl };
-      }));
-      return { ...f, url, downloadUrl, history };
-    }));
-    const fixtureRows = await Promise.all((fixtures.data ?? []).map(async (fx) => {
-      const graphics = await Promise.all((((fx as Any).graphics as Any[]) ?? []).map(async (g: Any) => {
-        const u: string | null = await resolveRef(g?.path, g?.url ?? null);
+    await signBatch([
+      ...(files.data ?? []).flatMap((f) => [
+        f.file_path,
+        (f as Any).file_url,
+        ...((((f as Any).history as Any[]) ?? []).map((h) => h?.path ?? h?.url)),
+      ]),
+      ...(fixtures.data ?? []).flatMap((fx) => ((((fx as Any).graphics as Any[]) ?? []).map((g: Any) => g?.path ?? g?.url))),
+    ]);
+    const deliverables = (files.data ?? []).map((f) => {
+      const url = linkFor(f.file_path, (f as Any).file_url ?? null);
+      const history = (((f as Any).history as Any[]) ?? []).map((h) => ({ ...h, url: linkFor(h?.path, h?.url ?? null) }));
+      return { ...f, url, downloadUrl: downloadFor(url, f.file_name ?? f.title), history };
+    });
+    const fixtureRows = (fixtures.data ?? []).map((fx) => {
+      const graphics = ((((fx as Any).graphics as Any[]) ?? []).map((g: Any) => {
+        const u = linkFor(g?.path, g?.url ?? null);
         if (!u) return g;
-        const dl: string | null = await resolveDownload(g?.path, g?.url, g?.fileName ?? g?.name);
-        return { ...g, url: u, downloadUrl: dl ?? u, done: true };
+        return { ...g, url: u, downloadUrl: downloadFor(u, g?.fileName ?? g?.name) ?? u, done: true };
       }));
       return { ...fx, graphics: normalizeGraphics(graphics) };
-    }));
+    });
     return {
       client: { id: cid, name: client.name, company: client.company, portal_type: client.portal_type, home_kit: client.home_kit, away_kit: client.away_kit, monthly_fee: client.monthly_fee, notes: client.notes, portal_prefs: (client as Any).portal_prefs ?? null },
       onboarding: onb.data ?? [],
