@@ -20,7 +20,27 @@ export const Route = createFileRoute("/portal/diag/$token")({
         urlHead: typeof g.url === "string" ? g.url.slice(0, 60) : null,
       })),
     }));
-    return { json: JSON.stringify(rows, null, 1) };
+    // Probe storage directly so we can see exactly why a stored path has no working link.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const probe: Record<string, unknown> = {
+      hasServiceKey: !!process.env["SUPABASE_SERVICE_ROLE_KEY"],
+      keyPrefix: String(process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "").slice(0, 12),
+    };
+    const firstPath = rows.flatMap((r) => r.graphics.map((g) => g.path)).find(Boolean) as string | undefined;
+    if (firstPath) {
+      probe.firstPath = firstPath;
+      const s = await supabaseAdmin.storage.from("files").createSignedUrl(firstPath, 60);
+      probe.signError = s.error?.message ?? null;
+      probe.signOk = !!s.data?.signedUrl;
+      const folder = firstPath.split("/")[0];
+      const l = await supabaseAdmin.storage.from("files").list(folder, { limit: 3 });
+      probe.listError = l.error?.message ?? null;
+      probe.listSample = (l.data ?? []).slice(0, 3).map((o) => o.name);
+      const b = await supabaseAdmin.storage.getBucket("files");
+      probe.bucketError = b.error?.message ?? null;
+      probe.bucketPublic = b.data?.public ?? null;
+    }
+    return { json: JSON.stringify({ probe, rows }, null, 1) };
   },
   component: Diag,
 });
