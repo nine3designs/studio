@@ -1074,23 +1074,10 @@ function FxModal({ f, token, onClose }: { f: Any; token: string | null; onClose:
                     )}
                     {isSheet ? (
                       <span className="rounded-full bg-white/[0.08] px-3 py-1.5 text-xs font-semibold text-white/70">Add below</span>
-                    ) : (
-                      <label className="cursor-pointer">
-                        <span className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#0A2547] shadow-sm transition-transform hover:scale-105"><Upload className="h-3.5 w-3.5" /> {hasFile ? "Replace" : "Upload"}</span>
-                        <input type="file" className="hidden" onChange={async (e: Any) => {
-                          const file = e.target.files?.[0];
-                          e.target.value = "";
-                          if (!file) return;
-                          setBusy(true);
-                          const r = (await act({ type: "uploadUrl", fileName: file.name })) as { path: string; uploadToken: string } | null;
-                          if (!r) { setBusy(false); return; }
-                          const { error } = await supabase.storage.from("files").uploadToSignedUrl(r.path, r.uploadToken, file);
-                          if (error) { toast.error(error.message); setBusy(false); return; }
-                          await act({ type: "fixtureGraphic", id: f.id, slot: x.name, path: r.path, fileName: file.name }, `${x.name} uploaded · saved to this fixture`);
-                          setBusy(false);
-                        }} />
-                      </label>
-                    )}
+                    ) : !hasFile ? (
+                      // The club downloads from here; Nine3 does the uploading in the studio.
+                      <span className="rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-white/35">Not ready yet</span>
+                    ) : null}
                   </div>
                 </li>
               );
