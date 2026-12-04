@@ -57,7 +57,10 @@ export default {
       const accept = request.headers.get("accept") ?? "";
       if (accept.includes("text/html")) {
         try {
-          const staticResponse = await assets.fetch(request);
+          const shellUrl = new URL("/index.html", request.url).toString();
+          const staticResponse = await assets.fetch(
+            new Request(shellUrl, { method: request.method, headers: request.headers }),
+          );
           if (staticResponse.status < 400) return staticResponse;
         } catch {
           // fall through to the app handler below
