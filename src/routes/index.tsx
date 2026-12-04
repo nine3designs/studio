@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { LOGO_WORDMARK_LIGHT_URL } from "@/lib/format";
 
 export const Route = createFileRoute("/")({
+  ssr: false,
   head: () => ({
     meta: [
       { title: "Nine3 Designs · Studio & Client Portal" },

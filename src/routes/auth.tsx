@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { LOGO_MARK_URL, LOGO_URL, LOGO_WORDMARK_LIGHT_URL, LOGO_WORDMARK_PETROL_URL } from "@/lib/format";
 
 export const Route = createFileRoute("/auth")({
+  ssr: false,
   head: () => ({
     meta: [
       { title: "Studio sign in · Nine3 Designs" },
