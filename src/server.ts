@@ -44,39 +44,12 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
-type AssetBinding = { fetch: (request: Request) => Promise<Response> };
-
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
-    // Every page in this app renders in the browser, so an HTML navigation never needs the
-    // server. Serving those straight from the static bundle keeps document requests off the
-    // Worker's CPU budget, which is what was tipping the runtime over its resource limits
-    // mid-session (Cloudflare error 1102) while files were being uploaded.
-    const assets = (env as { ASSETS?: AssetBinding } | undefined)?.ASSETS;
-    const debug = new URL(request.url).searchParams.get("debugstatic") === "1";
-    let note = assets ? "assets:present" : "assets:missing";
-    if (assets && (request.method === "GET" || request.method === "HEAD")) {
-      const accept = request.headers.get("accept") ?? "";
-      if (accept.includes("text/html")) {
-        try {
-          const shellUrl = new URL("/index.html", request.url).toString();
-          const staticResponse = await assets.fetch(
-            new Request(shellUrl, { method: request.method, headers: request.headers }),
-          );
-          if (staticResponse.status < 400) return staticResponse;
-          note = `assets:status-${staticResponse.status}`;
-        } catch (e) {
-          note = `assets:error-${(e as Error).message}`;
-          // fall through to the app handler below
-        }
-      }
-    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      const out = await normalizeCatastrophicSsrResponse(response);
-      if (debug) { const copy = new Response(out.body, out); copy.headers.set("x-nine3-static", note.slice(0, 120)); return copy; }
-      return out;
+      return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {
