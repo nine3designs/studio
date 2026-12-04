@@ -44,8 +44,26 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+type AssetBinding = { fetch: (request: Request) => Promise<Response> };
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    // Every page in this app renders in the browser, so an HTML navigation never needs the
+    // server. Serving those straight from the static bundle keeps document requests off the
+    // Worker's CPU budget, which is what was tipping the runtime over its resource limits
+    // mid-session (Cloudflare error 1102) while files were being uploaded.
+    const assets = (env as { ASSETS?: AssetBinding } | undefined)?.ASSETS;
+    if (assets && (request.method === "GET" || request.method === "HEAD")) {
+      const accept = request.headers.get("accept") ?? "";
+      if (accept.includes("text/html")) {
+        try {
+          const staticResponse = await assets.fetch(request);
+          if (staticResponse.status < 400) return staticResponse;
+        } catch {
+          // fall through to the app handler below
+        }
+      }
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
