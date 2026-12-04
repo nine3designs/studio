@@ -71,3 +71,18 @@ export async function openFile(path: string) {
   if (error) { toast.error(error.message); return; }
   window.open(data.signedUrl, "_blank");
 }
+
+// The edge runtime occasionally drops a request while it is starting up or under load and
+// answers with an HTML error page instead of JSON. One quiet retry gets past almost all of
+// those, so an upload never dies on a blip.
+export async function retryOnce<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    const msg = String((e as Error)?.message ?? e ?? "");
+    const blip = /unexpected token|failed to fetch|load failed|network|1102|resource limit|<!doctype|internal server error|bad gateway|timeout/i.test(msg);
+    if (!blip) throw e;
+    await new Promise((r) => setTimeout(r, 900));
+    return await fn();
+  }
+}

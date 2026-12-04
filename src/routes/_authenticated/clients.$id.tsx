@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, PageHeader, StatusBadge } from "@/components/common";
 import { FX_SLOTS, normalizeGraphics } from "@/lib/graphics";
-import { db, logActivity, openFile, uploadFile, useRemove, useRows, useSave } from "@/lib/db";
+import { db, logActivity, openFile, retryOnce, uploadFile, useRemove, useRows, useSave } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { studioSetGraphic, studioUploadUrl } from "@/lib/studio.functions";
 import { fmtDate, portalLink, portalLinkFor, randomToken } from "@/lib/format";
@@ -280,10 +280,10 @@ function Sports({ client }: { client: any }) {
       if (!slot) return;
       // Server-issued upload link plus a server-side write, so the slot can never end up
       // ticked with no file behind it.
-      const up = await studioUploadUrl({ data: { clientId: client.id, fileName: file.name } });
+      const up = await retryOnce(() => studioUploadUrl({ data: { clientId: client.id, fileName: file.name } }));
       const { error } = await supabase.storage.from("files").uploadToSignedUrl(up.path, up.uploadToken, file);
       if (error) throw new Error(error.message || "The file did not upload.");
-      await studioSetGraphic({ data: { fixtureId: f.id, slot, path: up.path, fileName: file.name, done: true } });
+      await retryOnce(() => studioSetGraphic({ data: { fixtureId: f.id, slot, path: up.path, fileName: file.name, done: true } }));
       qc.invalidateQueries();
       toast.success(`${slot} uploaded · live on the portal`);
     } catch (e) { toast.error((e as Error).message); }
