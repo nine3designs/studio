@@ -53,6 +53,8 @@ export default {
     // Worker's CPU budget, which is what was tipping the runtime over its resource limits
     // mid-session (Cloudflare error 1102) while files were being uploaded.
     const assets = (env as { ASSETS?: AssetBinding } | undefined)?.ASSETS;
+    const debug = new URL(request.url).searchParams.get("debugstatic") === "1";
+    let note = assets ? "assets:present" : "assets:missing";
     if (assets && (request.method === "GET" || request.method === "HEAD")) {
       const accept = request.headers.get("accept") ?? "";
       if (accept.includes("text/html")) {
@@ -62,7 +64,9 @@ export default {
             new Request(shellUrl, { method: request.method, headers: request.headers }),
           );
           if (staticResponse.status < 400) return staticResponse;
-        } catch {
+          note = `assets:status-${staticResponse.status}`;
+        } catch (e) {
+          note = `assets:error-${(e as Error).message}`;
           // fall through to the app handler below
         }
       }
@@ -70,7 +74,9 @@ export default {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      const out = await normalizeCatastrophicSsrResponse(response);
+      if (debug) { const copy = new Response(out.body, out); copy.headers.set("x-nine3-static", note.slice(0, 120)); return copy; }
+      return out;
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {
