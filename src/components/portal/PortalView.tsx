@@ -190,7 +190,7 @@ function Shell({ children, name, tone }: { children: ReactNode; name?: string; t
       </header>
       <main className="mx-auto max-w-5xl px-6 py-10">{children}</main>
       <footer className="pb-8 text-center text-xs text-muted-foreground/80">
-        {saraHost ? <span>Advanced Assessment &amp; Solutions · Client Portal</span> : <span>Powered by <a href="https://nine3designs.co.uk" target="_blank" rel="noreferrer" className="hover:text-primary">Nine3 Designs</a> · Your Vision. Our Design.</span>}
+        {saraHost ? <span>Advanced Assessment &amp; Solutions · Client Portal</span> : <span>Powered by <a href="https://nine3designs.co.uk" target="_blank" rel="noopener" className="hover:text-primary">Nine3 Designs</a> · Your Vision. Our Design.</span>}
       </footer>
     </div>
   );
@@ -312,7 +312,7 @@ function ProofCard({ f, token }: { f: Any; token: string | null }) {
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="font-medium">Earlier versions:</span>
             {(f.history as Any[]).map((h, i) => (
-              <a key={i} href={h.url ?? "#"} target="_blank" rel="noreferrer" className="rounded-full border px-2 py-0.5 transition-colors hover:border-primary hover:text-primary">v{i + 1}{h.at ? ` · ${fmtDate(h.at)}` : ""}</a>
+              <a key={i} href={h.url ?? "#"} target="_blank" rel="noopener" className="rounded-full border px-2 py-0.5 transition-colors hover:border-primary hover:text-primary">v{i + 1}{h.at ? ` · ${fmtDate(h.at)}` : ""}</a>
             ))}
           </div>
         )}
@@ -335,8 +335,9 @@ function ProofCard({ f, token }: { f: Any; token: string | null }) {
 const isImage = (n?: string | null) => !!n && /\.(png|jpe?g|gif|webp|svg)$/i.test(n);
 
 function Preview({ f }: { f: Any }) {
-  if (f.url && isImage(f.file_name)) return <a href={f.url} target="_blank" rel="noreferrer"><img src={f.url} alt={f.title} className="aspect-[4/3] w-full bg-cream object-contain" /></a>;
-  return <a href={f.url ?? "#"} target="_blank" rel="noreferrer" className="flex aspect-[4/3] items-center justify-center bg-cream text-muted-foreground"><FileText className="h-10 w-10" /></a>;
+  const link = f.downloadUrl ?? f.url;
+  if (f.url && isImage(f.file_name)) return <a href={link} download={f.file_name ?? f.title} target="_blank" rel="noopener"><img src={f.url} alt={f.title} className="aspect-[4/3] w-full bg-cream object-contain" /></a>;
+  return <a href={link ?? "#"} download={f.file_name ?? f.title} target="_blank" rel="noopener" className="flex aspect-[4/3] items-center justify-center bg-cream text-muted-foreground"><FileText className="h-10 w-10" /></a>;
 }
 
 function FileGrid({ files, empty = "No files yet." }: { files: Any[]; empty?: string }) {
@@ -348,7 +349,7 @@ function FileGrid({ files, empty = "No files yet." }: { files: Any[]; empty?: st
           <Preview f={f} />
           <div className="flex items-center justify-between gap-2 p-2">
             <div className="min-w-0"><p className="truncate text-sm">{f.title}</p><p className="text-xs text-muted-foreground">{f.uploaded_by === "client" ? "From you" : "From Nine3"} · {fmtDate(f.created_at)}</p></div>
-            {f.url && <a href={f.url} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary"><Download className="h-4 w-4" /></a>}
+            {(f.url || f.downloadUrl) && <a href={f.downloadUrl ?? f.url} download={f.file_name ?? f.title} target="_blank" rel="noopener" aria-label={`Download ${f.title}`} className="text-muted-foreground hover:text-primary"><Download className="h-4 w-4" /></a>}
           </div>
         </div>
       ))}
@@ -649,7 +650,7 @@ function MatchdayFiles({ fixtures, onOpen }: { fixtures: Any[]; onOpen: (f: Any)
                 </div>
               </div>
               <div className="mt-3 flex gap-2">
-              <a href={g.downloadUrl ?? g.url} download={name} target="_blank" rel="noreferrer" className="flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold uppercase tracking-widest" style={{ background: "#FFD520", color: "#0A1E38" }}>
+              <a href={g.downloadUrl ?? g.url} download={name} target="_blank" rel="noopener" className="flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold uppercase tracking-widest" style={{ background: "#FFD520", color: "#0A1E38" }}>
                 <Download className="h-4 w-4" /> Download
               </a>
               <button type="button" onClick={() => onOpen(g.fixture)} className="shrink-0 rounded-xl border border-white/15 px-3 py-3 text-xs font-semibold text-white/70 transition hover:bg-white/10 hover:text-white">Fixture</button>
@@ -722,10 +723,10 @@ function SportsPortal({ p, token }: { p: Any; token: string | null }) {
   return (
     <div className="space-y-8 font-body" style={{ "--font-heading": "'League Spartan', 'Anton', sans-serif", fontFamily: "'Outfit', ui-sans-serif, sans-serif" } as Any}>
       {next && (
-        <section className={`sports-hero portal-fade relative overflow-hidden rounded-2xl p-6 text-white md:p-8 ${next.venue === "away" ? "hero-away" : ""}`} style={next.venue === "away" ? ({ "--hero-bg": "linear-gradient(160deg,#4A0F1D 0%,#6E2133 55%,#8E3247 100%)" } as Any) : undefined}>
+        <section onClick={() => setOpenFx(next)} className={`sports-hero portal-fade relative cursor-pointer overflow-hidden rounded-2xl p-6 text-white md:p-8 ${next.venue === "away" ? "hero-away" : ""}`} style={next.venue === "away" ? ({ "--hero-bg": "linear-gradient(160deg,#4A0F1D 0%,#6E2133 55%,#8E3247 100%)" } as Any) : undefined}>
           <div className="hero-bg-lines" aria-hidden="true" />
-          <button type="button" onClick={() => { setTab("fixtures"); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="absolute right-5 top-5 z-10 rounded-full bg-white/10 p-2 text-white/80 backdrop-blur transition hover:bg-white/20 hover:text-white" aria-label="Back to dashboard"><Home className="h-5 w-5" /></button>
-          <NotifBell p={p} dark />
+          <button type="button" onClick={(e: Any) => { e.stopPropagation(); setTab("fixtures"); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="absolute right-5 top-5 z-10 rounded-full bg-white/10 p-2 text-white/80 backdrop-blur transition hover:bg-white/20 hover:text-white" aria-label="Back to dashboard"><Home className="h-5 w-5" /></button>
+          <div className="relative z-10 inline-block" onClick={(e: Any) => e.stopPropagation()}><NotifBell p={p} dark /></div>
           <p className="eyebrow" style={{ color: "#FFD520" }}>Next match · {fmtDate(next.match_date)}</p>
           <div className="relative mt-2 flex items-center gap-4">
             {p.client.home_kit?.badge && <img src={p.client.home_kit.badge} alt="Team badge" className="h-14 w-14 rounded-xl bg-white/10 object-contain p-1 ring-1 ring-white/25 md:h-16 md:w-16" />}
@@ -748,6 +749,7 @@ function SportsPortal({ p, token }: { p: Any; token: string | null }) {
             <div className="relative mt-4 max-w-xs">
               <div className="mb-1 flex justify-between text-xs opacity-80"><span>Matchday graphics</span><span>{gfxDone}/{nextGfx.length} ready</span></div>
               <Progress value={(gfxDone / nextGfx.length) * 100} />
+              <p className="mt-2 text-[11px] font-semibold uppercase tracking-widest" style={{ color: "#FFD520" }}>Tap here for your graphics</p>
             </div>
           )}
         </section>
@@ -990,7 +992,7 @@ function Fixture({ f, client, onOpen }: { f: Any; client?: Any; onOpen?: () => v
         </div>
         <div className="mt-2.5 flex flex-wrap gap-1.5">{chips.map((x, i) => (
           x.done && x.url ? (
-            <a key={i} href={x.downloadUrl ?? x.url} download={x.fileName ?? x.name} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-1 text-xs font-medium text-success transition-transform hover:scale-105" title="Tap to download">
+            <a key={i} href={x.downloadUrl ?? x.url} download={x.fileName ?? x.name} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()} className="flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-1 text-xs font-medium text-success transition-transform hover:scale-105" title="Tap to download">
               <Download className="h-3 w-3" />{x.name}
             </a>
           ) : (
@@ -1038,7 +1040,7 @@ function FxModal({ f, token, onClose }: { f: Any; token: string | null; onClose:
         <div className="mt-2 flex flex-wrap gap-1.5">
           <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${f.venue === "home" ? "border-[#FFD520]/40 bg-[#FFD520]/10 text-[#FFD520]" : "border-sky-400/40 bg-sky-400/10 text-sky-300"}`}>{f.venue}</span>
           {f.competition && <span className="rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white/70">{f.competition}</span>}
-          {sheet?.url && <a href={sheet.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-0.5 text-[10px] font-semibold text-success"><Download className="h-3 w-3" />Current team sheet</a>}
+          {sheet?.url && <a href={sheet.url} target="_blank" rel="noopener" className="flex items-center gap-1 rounded-full bg-success/15 px-2.5 py-0.5 text-[10px] font-semibold text-success"><Download className="h-3 w-3" />Current team sheet</a>}
         </div>
         {f.notes && <p className="mt-3 rounded-xl border border-white/10 bg-white/[0.05] p-3 text-xs text-white/70">{f.notes}</p>}
 
@@ -1066,7 +1068,7 @@ function FxModal({ f, token, onClose }: { f: Any; token: string | null; onClose:
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {hasFile && (
-                      <a href={x.downloadUrl ?? x.url} download={x.fileName ?? x.name} target="_blank" rel="noreferrer" onClick={(e: Any) => e.stopPropagation()} className="flex items-center gap-1 rounded-full bg-success/15 px-3 py-2 text-xs font-semibold text-success transition-transform hover:scale-105">
+                      <a href={x.downloadUrl ?? x.url} download={x.fileName ?? x.name} target="_blank" rel="noopener" onClick={(e: Any) => e.stopPropagation()} className="flex items-center gap-1 rounded-full bg-success/15 px-3 py-2 text-xs font-semibold text-success transition-transform hover:scale-105">
                         <Download className="h-3.5 w-3.5" /> Download
                       </a>
                     )}
@@ -1347,7 +1349,7 @@ function FavFileGrid({ p, token, files, empty }: { p: Any; token: string | null;
                 </button>
                 <div className="flex items-center justify-between gap-2 p-2">
                   <div className="min-w-0"><p className="truncate text-sm">{f.title}</p><p className="text-xs text-muted-foreground">{f.uploaded_by === "client" ? "From you" : "From Nine3"} · {fmtDate(f.created_at)}</p></div>
-                  {f.url && <a href={f.url} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-primary"><Download className="h-4 w-4" /></a>}
+                  {f.url && <a href={f.url} target="_blank" rel="noopener" className="text-muted-foreground hover:text-primary"><Download className="h-4 w-4" /></a>}
                 </div>
               </div>
             );
