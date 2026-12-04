@@ -618,11 +618,12 @@ function NotifBell({ p, dark, bare }: { p: Any; dark?: boolean; bare?: boolean }
 
 // Mobile-first list of every downloadable matchday file, latest first.
 function MatchdayFiles({ fixtures, onOpen }: { fixtures: Any[]; onOpen: (f: Any) => void }) {
+  const [showAll, setShowAll] = useState(false);
   const files = fixtures.flatMap((f: Any) =>
     ((f.graphics ?? []) as Any[])
       .filter((g: Any) => g && g.url && g.name !== "Team sheet")
       .map((g: Any) => ({ ...g, fixture: f })),
-  );
+  ).sort((a: Any, b: Any) => String(b.fixture.match_date ?? "").localeCompare(String(a.fixture.match_date ?? "")));
   if (files.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-white/20 bg-white/[0.04] px-5 py-6 text-center">
@@ -633,8 +634,9 @@ function MatchdayFiles({ fixtures, onOpen }: { fixtures: Any[]; onOpen: (f: Any)
     );
   }
   return (
+    <>
     <ul className="grid gap-3 sm:grid-cols-2">
-      {files.map((g: Any, i: number) => {
+      {(showAll ? files : files.slice(0, 1)).map((g: Any, i: number) => {
         const name = String(g.fileName ?? g.name ?? "file");
         const image = /\.(png|jpe?g|webp|gif|avif)$/i.test(name) || /\.(png|jpe?g|webp|gif|avif)$/i.test(String(g.url ?? ""));
         return (
@@ -660,6 +662,12 @@ function MatchdayFiles({ fixtures, onOpen }: { fixtures: Any[]; onOpen: (f: Any)
         );
       })}
     </ul>
+    {files.length > 1 && (
+      <button type="button" onClick={() => setShowAll(!showAll)} className="mt-3 w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-xs font-bold uppercase tracking-widest text-white/70 transition hover:bg-white/10 hover:text-white">
+        {showAll ? "Show latest only" : `Show all ${files.length} files`}
+      </button>
+    )}
+    </>
   );
 }
 
