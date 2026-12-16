@@ -1209,3 +1209,50 @@ body:has(.portal-studio) [data-sonner-toast] {
 .portal-stat { border-radius: 1rem; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.05); padding: .9rem 1rem; }
 .portal-stat p:first-child { font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; color: rgba(245,241,232,.55); }
 .portal-stat p:last-child { margin-top: .3rem; font-size: 1.35rem; font-weight: 700; color: #F5F1E8; font-family: "Jost", sans-serif; }
+
+/* =========================================================================
+   PHONE PASS · 2026-12-16
+   Natalie: "fix both the admin and the client on mobile, overhaul the design,
+   make it super mobile friendly". Everything below only applies under 768px so
+   the desktop layouts are untouched.
+   ========================================================================= */
+@media (max-width: 767px) {
+  /* 1. Nothing may be wider than the phone: this is what used to push the
+        client portal sideways and clip the right-hand column. */
+  .portal-studio *,
+  .studio-main * { max-width: 100%; }
+  .portal-studio table, .studio-main table,
+  .portal-studio thead, .studio-main thead,
+  .portal-studio tbody, .studio-main tbody,
+  .portal-studio tr, .studio-main tr,
+  .portal-studio td, .studio-main td,
+  .portal-studio th, .studio-main th { max-width: none; }
+  .portal-mobile { width: 100%; overflow-x: clip; }
+
+  /* 2. Studio: tighter tables and cards so a phone screen shows real content */
+  .studio-main { padding-left: .75rem !important; padding-right: .75rem !important; }
+  .studio-main .bg-card { border-radius: .9rem; }
+  .studio-main table { font-size: .78rem; }
+  .studio-main thead th { font-size: .62rem !important; letter-spacing: .07em !important; padding: .45rem .55rem !important; }
+  .studio-main td { padding: .5rem .55rem !important; }
+  .studio-main .rounded-3xl { border-radius: 1rem; }
+  .studio-main input, .studio-main select, .studio-main textarea { font-size: 1rem; } /* stops iOS zooming on focus */
+  .studio-main .dash-wrap { padding: .85rem !important; }
+
+  /* 3. Client portal: compact stat strips, readable chips, no nested scroll */
+  .portal-track { overflow-x: clip; }
+  .portal-stat { padding: .6rem .7rem; border-radius: .8rem; }
+  .portal-stat p:first-child { font-size: .58rem; letter-spacing: .1em; }
+  .portal-stat p:last-child { font-size: 1.05rem; margin-top: .15rem; }
+  .portal-studio h1 { font-size: 1.3rem; line-height: 1.2; }
+  .portal-studio h2 { font-size: 1rem; }
+  .portal-studio [role="progressbar"] { height: .375rem; }
+  .portal-studio .rounded-2xl { border-radius: .85rem; }
+  .portal-studio .doc-sheet { padding-left: 1rem !important; padding-right: 1rem !important; }
+}
+
+/* Thumb-sized tap targets in the client portal and studio */
+@media (max-width: 767px) {
+  .portal-studio button, .portal-studio a { -webkit-tap-highlight-color: transparent; }
+  .portal-studio input[type="checkbox"] { height: 1.15rem; width: 1.15rem; }
+}

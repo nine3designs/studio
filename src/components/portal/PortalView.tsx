@@ -240,7 +240,7 @@ function useAct(token: string | null) {
 }
 
 const Section = ({ title, id, children }: { title: string; id?: string; children: ReactNode }) => (
-  <section id={id} className="rounded-md border bg-card p-5"><h2 className="mb-4 font-heading font-semibold text-primary-deep">{title}</h2>{children}</section>
+  <section id={id} className="min-w-0 overflow-hidden rounded-xl border bg-card p-4 md:rounded-md md:p-5"><h2 className="mb-3 font-heading text-base font-semibold leading-snug text-primary-deep md:mb-4 md:text-lg">{title}</h2>{children}</section>
 );
 
 /* ---------------- Standard portal · dark studio shell, menu on the left ---------------- */
@@ -350,19 +350,19 @@ function Overview({
   const onb: Any[] = p.onboarding ?? [];
   const todo = onb.filter((i: Any) => !i.done);
   const onbPct = onb.length ? Math.round(((onb.length - todo.length) / onb.length) * 100) : 0;
-  const tile = "rounded-2xl border border-white/10 bg-white/[0.05] p-4 text-left transition hover:border-white/20 hover:bg-white/[0.08]";
-  const tileLabel = "text-[10px] font-semibold uppercase tracking-[0.22em] text-white/45";
+  const tile = "min-w-0 overflow-hidden rounded-xl border border-white/10 bg-white/[0.05] p-3 text-left transition hover:border-white/20 hover:bg-white/[0.08] md:rounded-2xl md:p-4";
+  const tileLabel = "block truncate text-[9px] font-semibold uppercase tracking-[0.14em] text-white/45 md:text-[10px] md:tracking-[0.22em]";
   const figure = { fontFamily: "'Jost', sans-serif" } as const;
 
   return (
     <div className="space-y-4">
       <CompletionBanner p={p} token={token} />
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 md:gap-3 lg:grid-cols-4">
         <button type="button" onClick={() => go("projects")} className={tile}>
           <p className={tileLabel}>Projects</p>
-          <p className="mt-1 text-2xl font-semibold text-[#F5F1E8]" style={figure}>{projects.length}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">
+          <p className="mt-1 text-xl font-semibold leading-none text-[#F5F1E8] md:text-2xl" style={figure}>{projects.length}</p>
+          <p className="mt-1 text-[10px] leading-tight text-muted-foreground md:text-[11px]">
             {projects.filter((pr) => stageOf(pr, invoices).key === "completed").length} complete ·{" "}
             {projects.filter((pr) => stageOf(pr, invoices).key === "hold").length} on hold
           </p>
@@ -370,30 +370,30 @@ function Overview({
 
         <button type="button" onClick={() => go("quotes")} className={tile}>
           <p className={tileLabel}>Quotes</p>
-          <p className="mt-1 text-2xl font-semibold text-[#F5F1E8]" style={figure}>{quoted.length || "·"}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">{quoted.length ? money(quoteTotal) : "Nothing quoted yet"}</p>
+          <p className="mt-1 text-xl font-semibold leading-none text-[#F5F1E8] md:text-2xl" style={figure}>{quoted.length || "·"}</p>
+          <p className="mt-1 truncate text-[10px] leading-tight text-muted-foreground md:text-[11px]">{quoted.length ? money(quoteTotal) : "Nothing quoted yet"}</p>
         </button>
 
         <button type="button" onClick={() => go("invoices")} className={tile}>
           <p className={tileLabel}>Invoices</p>
-          <p className="mt-1 text-2xl font-semibold text-[#F5F1E8]" style={figure}>{invoices.length || "·"}</p>
-          <p className="mt-0.5 text-[11px] text-muted-foreground">{owed > 0 ? `${money(owed)} outstanding` : "Nothing outstanding"}</p>
+          <p className="mt-1 text-xl font-semibold leading-none text-[#F5F1E8] md:text-2xl" style={figure}>{invoices.length || "·"}</p>
+          <p className="mt-1 truncate text-[10px] leading-tight text-muted-foreground md:text-[11px]">{owed > 0 ? `${money(owed)} outstanding` : "Nothing outstanding"}</p>
         </button>
 
         <div className={tile}>
-          <p className={tileLabel}>Overall progress</p>
-          <p className="mt-1 text-2xl font-semibold text-[#F5F1E8]" style={figure}>{overall}%</p>
+          <p className={tileLabel}>Progress</p>
+          <p className="mt-1 text-xl font-semibold leading-none text-[#F5F1E8] md:text-2xl" style={figure}>{overall}%</p>
           <Progress value={overall} className="mt-2 h-1.5" />
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="grid min-w-0 gap-3 md:gap-4 lg:grid-cols-3">
+        <div className="min-w-0 lg:col-span-2">
           <Section title="Your projects">
             {projects.length === 0 ? (
               <Empty>No projects yet.</Empty>
             ) : (
-              <ul className="-mr-1 max-h-[19rem] space-y-2 overflow-y-auto pr-1">
+              <ul className="space-y-2 md:-mr-1 md:max-h-[19rem] md:overflow-y-auto md:pr-1">
                 {projects.map((pr: Any) => {
                   const stage = stageOf(pr, invoices);
                   const pct = projectPct(pr);
@@ -403,17 +403,17 @@ function Overview({
                       <button
                         type="button"
                         onClick={() => openProject(pr.id)}
-                        className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-left transition hover:border-white/25 hover:bg-white/[0.08]"
+                        className="block w-full rounded-xl border border-white/10 bg-white/[0.04] p-3 text-left transition hover:border-white/25 hover:bg-white/[0.08]"
                       >
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-[#F5F1E8]">{pr.name}</p>
-                          <div className="mt-1.5 flex items-center gap-2">
-                            <Progress value={pct} className="h-1" />
-                            <span className="w-9 shrink-0 text-[11px] text-muted-foreground">{pct}%</span>
-                          </div>
-                          <p className="mt-1 truncate text-[11px] text-muted-foreground">{q.amount !== null ? money(q.amount) : q.rate ? `£${q.rate}/hr` : "Quote on request"}</p>
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="min-w-0 flex-1 truncate text-sm font-medium text-[#F5F1E8]">{pr.name}</p>
+                          <StageChip stage={stage} />
                         </div>
-                        <StageChip stage={stage} />
+                        <div className="mt-2 flex items-center gap-2">
+                          <Progress value={pct} className="h-1" />
+                          <span className="w-8 shrink-0 text-[11px] text-muted-foreground">{pct}%</span>
+                        </div>
+                        <p className="mt-1 truncate text-[11px] text-muted-foreground">{q.amount !== null ? money(q.amount) : q.rate ? `£${q.rate}/hr` : "Quote on request"}</p>
                       </button>
                     </li>
                   );
@@ -423,7 +423,7 @@ function Overview({
           </Section>
         </div>
 
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-3 md:space-y-4">
           <Section title="Onboarding checklist">
             {onb.length === 0 ? (
               <Empty>Nothing to do here yet.</Empty>
@@ -501,7 +501,7 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
   const openProject = (id: string) => { setMenu(false); setTab("projects"); setOpenId(id); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-5 md:flex-row md:gap-8 md:px-6 md:py-8">
+    <div className="portal-mobile mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 pb-24 pt-3 md:flex-row md:gap-8 md:px-6 md:py-8 md:pb-8">
       <aside className="portal-aside hidden w-60 shrink-0 rounded-2xl p-5 md:sticky md:top-8 md:block md:self-start">
         <a href="https://nine3designs.co.uk" target="_blank" rel="noopener" className="block text-center">
           <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="mx-auto h-14 w-auto" />
@@ -518,21 +518,21 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 md:hidden">
-          <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="h-9 w-auto" />
+        <div className="sticky top-0 z-30 -mx-3 mb-3 flex items-center justify-between gap-2 border-b border-white/10 bg-[#0b2b2e]/95 px-3 py-2 backdrop-blur md:hidden">
+          <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="h-7 w-auto shrink-0" />
           <button
             type="button"
             onClick={() => setMenu(!menu)}
             aria-expanded={menu}
-            className="flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-[#F5F1E8]"
+            className="flex min-w-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-[#F5F1E8]"
           >
-            <Menu className="h-4 w-4" />
-            <span className="max-w-[9rem] truncate">{open ? "Project" : current}</span>
-            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${menu ? "rotate-180" : ""}`} />
+            <Menu className="h-3.5 w-3.5 shrink-0" />
+            <span className="max-w-[7.5rem] truncate">{open ? "Project" : current}</span>
+            <ChevronDown className={`h-3 w-3 shrink-0 transition-transform ${menu ? "rotate-180" : ""}`} />
           </button>
         </div>
         {menu && (
-          <div className="mb-4 rounded-2xl border border-white/10 bg-[#0d3033] p-2 md:hidden">
+          <div className="mb-3 rounded-2xl border border-white/10 bg-[#0d3033] p-2 md:hidden">
             <PortalNavList tab={open ? "projects" : tab} pending={pending} onPick={go} />
           </div>
         )}
@@ -564,12 +564,37 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
           )}
         </div>
 
-        <footer className="mt-10 border-t border-white/10 pt-5 text-center text-xs text-muted-foreground">
+        <footer className="mt-8 border-t border-white/10 pt-5 pb-2 text-center text-xs text-muted-foreground">
           Powered by{" "}
           <a href="https://nine3designs.co.uk" target="_blank" rel="noopener" className="text-[#B7C2C4] hover:text-[#F5F1E8]">Nine3 Designs</a>
           {" "}· Your Vision. Our Design.
         </footer>
       </div>
+
+      {/* Phone tab bar: the four screens clients check most, then the rest of the menu */}
+      <nav
+        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-[#0b2b2e]/97 backdrop-blur md:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        {[
+          { v: "overview", l: "Home", icon: Home },
+          { v: "projects", l: "Projects", icon: FolderKanban },
+          { v: "quotes", l: "Quotes", icon: ClipboardList },
+          { v: "invoices", l: "Invoices", icon: Receipt },
+        ].map(({ v, l, icon: Icon }) => {
+          const on = !open && tab === v;
+          return (
+            <button key={v} type="button" onClick={() => go(v)} className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition-colors ${on ? "text-[#F5F1E8]" : "text-white/50"}`}>
+              <Icon className="h-[18px] w-[18px]" />
+              <span>{l}</span>
+            </button>
+          );
+        })}
+        <button type="button" onClick={() => setMenu(!menu)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-semibold text-white/50">
+          <Menu className="h-[18px] w-[18px]" />
+          <span>More</span>
+        </button>
+      </nav>
     </div>
   );
 }
@@ -656,7 +681,22 @@ function ProjectDetail({ project: pr, invoices, allInvoices, onBack }: { project
         {invoices.length === 0 ? (
           <Empty>Nothing invoiced on this project yet.</Empty>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-white/10">
+          <>
+          <ul className="space-y-2 md:hidden">
+            {invoices.map((i: Any) => (
+              <li key={i.id} className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#F5F1E8]">{i.number}</p>
+                  <StatusBadge status={effectiveStatus(i)} />
+                </div>
+                <div className="mt-1 flex items-end justify-between gap-2">
+                  <p className="text-[11px] text-muted-foreground">Issued {fmtDate(i.issue_date)}</p>
+                  <p className="shrink-0 text-sm font-semibold text-[#F5F1E8]">{money(invoiceTotals((i.items ?? []) as LineItem[], i.tax_rate).total)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-xl border border-white/10 md:block">
             <table className="w-full text-sm">
               <thead className="text-left text-xs uppercase tracking-wider text-muted-foreground">
                 <tr><th className="p-3">Invoice</th><th className="p-3">Issued</th><th className="p-3">Status</th><th className="p-3 text-right">Total</th></tr>
@@ -673,6 +713,7 @@ function ProjectDetail({ project: pr, invoices, allInvoices, onBack }: { project
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Section>
     </div>
@@ -768,7 +809,7 @@ function ProjectsPanel({ p, onOpen }: { p: Any; onOpen: (id: string) => void }) 
 
   return (
     <div className="space-y-6">
-      <p className="text-xs text-muted-foreground">Grouped by where each project is up to. Tap a heading to fold it away, or swipe through the tiles on your phone.</p>
+      <p className="text-xs text-muted-foreground">Grouped by where each project is up to. Tap a heading to fold it away.</p>
       {groups.map((g) => {
         const closed = shut[g.stage.key] ?? false;
         return (
@@ -787,7 +828,7 @@ function ProjectsPanel({ p, onOpen }: { p: Any; onOpen: (id: string) => void }) 
               <ChevronDown className={`h-4 w-4 text-white/50 transition-transform ${closed ? "-rotate-90" : ""}`} />
             </button>
             {!closed && (
-              <div className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
                 {g.items.map((pr: Any) => (
                   <ProjectTile key={pr.id} pr={pr} invoices={invoices} onOpen={onOpen} />
                 ))}
@@ -811,7 +852,7 @@ function ProjectTile({ pr, invoices, onOpen }: { pr: Any; invoices: Any[]; onOpe
     <button
       type="button"
       onClick={() => onOpen(pr.id)}
-      className="group flex w-[17rem] min-w-[17rem] snap-start flex-col rounded-2xl border border-white/10 bg-white/[0.05] p-4 text-left transition hover:border-white/25 hover:bg-white/[0.09] sm:w-auto sm:min-w-0"
+      className="group flex min-w-0 flex-col rounded-xl border border-white/10 bg-white/[0.05] p-3.5 text-left transition hover:border-white/25 hover:bg-white/[0.09] md:rounded-2xl md:p-4"
     >
       <div className="flex items-start justify-between gap-2">
         <p className="line-clamp-2 text-sm font-semibold text-[#F5F1E8]">{pr.name}</p>
@@ -998,14 +1039,31 @@ function UploadBox({ token, kind, label, player, players }: { token: string | nu
 function Invoices({ invoices }: { invoices: Any[] }) {
   if (invoices.length === 0) return <Empty>No invoices yet.</Empty>;
   return (
-    <div className="overflow-x-auto rounded-md border bg-card">
+    <>
+      {/* Phones: one card per invoice so nothing is squeezed or cut off */}
+      <ul className="space-y-2 md:hidden">
+        {invoices.map((i: Any) => (
+          <li key={i.id} className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
+            <div className="flex items-start justify-between gap-2">
+              <p className="min-w-0 flex-1 truncate text-sm font-semibold text-[#F5F1E8]">{i.number}</p>
+              <StatusBadge status={effectiveStatus(i)} />
+            </div>
+            <div className="mt-1 flex items-end justify-between gap-2">
+              <p className="text-[11px] leading-tight text-muted-foreground">Issued {fmtDate(i.issue_date)}{i.due_date ? ` · due ${fmtDate(i.due_date)}` : ""}</p>
+              <p className="shrink-0 text-sm font-semibold text-[#F5F1E8]" style={{ fontFamily: "'Jost', sans-serif" }}>{money(invoiceTotals((i.items ?? []) as LineItem[], i.tax_rate).total)}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto rounded-md border bg-card md:block">
       <table className="w-full text-sm">
         <thead className="bg-cream text-left text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="p-3">Invoice</th><th className="p-3">Issued</th><th className="p-3">Due</th><th className="p-3">Status</th><th className="p-3 text-right">Total</th></tr></thead>
         <tbody>{invoices.map((i) => (
           <tr key={i.id} className="border-t"><td className="p-3 font-medium">{i.number}</td><td className="p-3">{fmtDate(i.issue_date)}</td><td className="p-3">{fmtDate(i.due_date)}</td><td className="p-3"><StatusBadge status={effectiveStatus(i)} /></td><td className="p-3 text-right">{money(invoiceTotals(i.items as LineItem[], i.tax_rate).total)}</td></tr>
         ))}</tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 }
 

@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -122,15 +122,29 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 export function StudioShell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  // Phone tab bar: the five things Natalie reaches for most, plus everything else.
+  const tabs = [
+    { to: "/dashboard", label: "Home", icon: LayoutDashboard },
+    { to: "/clients", label: "Clients", icon: Users },
+    { to: "/projects", label: "Projects", icon: FolderKanban },
+    { to: "/tasks", label: "Tasks", icon: CheckSquare },
+    { to: "/invoices", label: "Invoices", icon: Receipt },
+  ] as const;
+  const isOn = (to: string) => path === to || path.startsWith(`${to}/`);
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       {/* Mobile top bar */}
-      <div className="no-print flex items-center justify-between bg-sidebar p-4 text-sidebar-foreground md:hidden">
-        <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="h-16 w-auto max-w-[72vw] object-contain" />
+      <div className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-white/10 bg-sidebar/95 px-3.5 py-2 text-sidebar-foreground backdrop-blur md:hidden">
+        <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="h-8 w-auto max-w-[52vw] object-contain" />
+        <div className="flex items-center gap-1.5">
+          <Button variant="outline" size="icon" onClick={() => setPaletteOpen(true)} className="h-9 w-9 border-sidebar-accent bg-transparent text-sidebar-foreground hover:bg-sidebar-accent">
+            <Search className="h-4 w-4" />
+          </Button>
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
-            <Button variant="outline" size="icon" className="border-sidebar-accent bg-transparent text-sidebar-foreground hover:bg-sidebar-accent">
-              <Menu className="h-5 w-5" />
+            <Button variant="outline" size="icon" className="h-9 w-9 border-sidebar-accent bg-transparent text-sidebar-foreground hover:bg-sidebar-accent">
+              <Menu className="h-4 w-4" />
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="h-full bg-sidebar text-sidebar-foreground">
@@ -143,6 +157,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
             <div className="mt-2 px-3"><StudioBell /></div>
           </SheetContent>
         </Sheet>
+        </div>
       </div>
       {/* Desktop sidebar */}
       <aside className="no-print hidden bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:block md:h-screen md:w-64 md:shrink-0">
@@ -157,12 +172,32 @@ export function StudioShell({ children }: { children: ReactNode }) {
         <div className="px-3 pb-3"><NavLinks /></div>
         <div className="px-3 pb-3"><StudioBell /></div>
       </aside>
-      <main className="studio-main flex-1 px-5 py-8 md:px-10">
+      <main className="studio-main flex-1 px-4 pb-28 pt-4 md:px-10 md:py-8">
         {children}
-        <footer className="mt-16 border-t pt-6 text-center text-xs text-muted-foreground">
+        <footer className="mt-10 border-t pt-6 text-center text-xs text-muted-foreground md:mt-16">
           Nine3 Studio · crafted by <a href="https://nine3designs.co.uk" target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">Nine3 Designs</a> · Your Vision. Our Design.
         </footer>
       </main>
+      {/* Mobile tab bar */}
+      <nav
+        className="no-print fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-sidebar/95 backdrop-blur md:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        {tabs.map(({ to, label, icon: Icon }) => (
+          <Link
+            key={to}
+            to={to}
+            className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition-colors ${isOn(to) ? "text-[#F5F1E8]" : "text-sidebar-foreground/55"}`}
+          >
+            <Icon className="h-[18px] w-[18px]" />
+            <span>{label}</span>
+          </Link>
+        ))}
+        <button type="button" onClick={() => setMenuOpen(true)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-semibold text-sidebar-foreground/55">
+          <Menu className="h-[18px] w-[18px]" />
+          <span>More</span>
+        </button>
+      </nav>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>
   );

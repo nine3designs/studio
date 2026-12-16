@@ -48,16 +48,16 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 /** Reference-style stat card: icon chip top-left, big number, label, quiet hint. */
-function Stat({ label, value, icon: Icon, to, hint, tint = "#B7C2C4" }: { label: string; value: any; icon: any; to?: string; hint?: string; tint?: string }) {
+function Stat({ label, value, icon: Icon, to, hint, tint = "#B7C2C4", className = "" }: { label: string; value: any; icon: any; to?: string; hint?: string; tint?: string; className?: string }) {
   const inner = (
     <>
-      <span className="flex h-12 w-12 items-center justify-center rounded-2xl" style={{ background: `${tint}22`, color: tint }}><Icon className="h-5 w-5" /></span>
-      <span className="mt-6 block font-heading text-3xl font-bold tabular-nums tracking-tight text-[#F5F1E8] md:text-4xl">{value}</span>
-      <span className="mt-1.5 block text-sm font-medium text-[#F5F1E8]/65">{label}</span>
-      {hint && <span className="mt-0.5 block text-[11px] text-[#F5F1E8]/58">{hint}</span>}
+      <span className="flex h-9 w-9 items-center justify-center rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl" style={{ background: `${tint}22`, color: tint }}><Icon className="h-4 w-4 sm:h-5 sm:w-5" /></span>
+      <span className="mt-3 block truncate font-heading text-xl font-bold tabular-nums tracking-tight text-[#F5F1E8] sm:mt-6 sm:text-3xl md:text-4xl">{value}</span>
+      <span className="mt-0.5 block text-[11px] font-medium leading-tight text-[#F5F1E8]/65 sm:mt-1.5 sm:text-sm">{label}</span>
+      {hint && <span className="mt-0.5 block text-[10px] leading-tight text-[#F5F1E8]/58 sm:text-[11px]">{hint}</span>}
     </>
   );
-  const cls = "group relative block rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.09]";
+  const cls = `group relative block min-w-0 rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.09] sm:rounded-3xl sm:p-6 ${className}`;
   return to ? <Link to={to as never} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
 }
 
@@ -116,26 +116,26 @@ function Dashboard() {
   return (
     <div className="dash-wrap relative overflow-hidden rounded-3xl p-4 sm:p-6 lg:p-8">
       <div className="dash-glow" aria-hidden="true" />
-      <header className="relative mb-7 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-3xl font-bold tracking-tight text-[#F5F1E8] md:text-[2.7rem]">Your Studio Dashboard</h1>
-          <p className="mt-1.5 text-sm text-[#F5F1E8]/70">Welcome back · {now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
+      <header className="relative mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-7 sm:items-start sm:gap-4">
+        <div className="min-w-0">
+          <h1 className="font-heading text-[1.4rem] leading-tight font-bold tracking-tight text-[#F5F1E8] sm:text-3xl md:text-[2.7rem]">Your Studio Dashboard</h1>
+          <p className="mt-1 text-[11px] text-[#F5F1E8]/70 sm:mt-1.5 sm:text-sm">Welcome back · {now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Link to="/tasks" className="rounded-full border border-white/12 bg-white/[0.07] px-4 py-2 text-sm font-semibold text-[#F5F1E8]/85 transition-colors hover:bg-white/[0.12] hover:text-[#F5F1E8]">All tasks</Link>
-          <button type="button" onClick={signOut} className="rounded-full border border-white/12 bg-white/[0.07] px-4 py-2 text-sm font-semibold text-[#F5F1E8]/85 transition-colors hover:bg-white/[0.12] hover:text-[#F5F1E8]">Sign out</button>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <Link to="/tasks" className="rounded-full border border-white/12 bg-white/[0.07] px-3 py-1.5 text-[11px] font-semibold text-[#F5F1E8]/85 transition-colors hover:bg-white/[0.12] hover:text-[#F5F1E8] sm:px-4 sm:py-2 sm:text-sm">All tasks</Link>
+          <button type="button" onClick={signOut} className="rounded-full border border-white/12 bg-white/[0.07] px-3 py-1.5 text-[11px] font-semibold text-[#F5F1E8]/85 transition-colors hover:bg-white/[0.12] hover:text-[#F5F1E8] sm:px-4 sm:py-2 sm:text-sm">Sign out</button>
         </div>
       </header>
 
-      <div className="relative mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="relative mb-3 grid grid-cols-2 gap-2.5 sm:mb-4 sm:gap-4 lg:grid-cols-3">
         <Stat label="Active projects" value={active.length} icon={FolderKanban} to="/projects" hint={`${projects.length} total`} />
         <Stat label="Outstanding" value={money(outstanding)} icon={Receipt} to="/invoices" hint={`${money(paidThisMonth)} paid this month`} tint="#E8B25C" />
-        <Stat label="Active clients" value={clients.filter((c) => c.status === "active").length} icon={Users} to="/clients" hint={`${clients.length} on the books`} />
+        <Stat label="Active clients" value={clients.filter((c) => c.status === "active").length} icon={Users} to="/clients" hint={`${clients.length} on the books`} className="col-span-2 lg:col-span-1" />
       </div>
 
-      <div className="relative grid gap-4 lg:grid-cols-3">
+      <div className="relative grid gap-3 sm:gap-4 lg:grid-cols-3">
         {/* Active projects */}
-        <section className="rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur">
+        <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur sm:rounded-3xl sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="font-heading text-lg font-semibold text-[#F5F1E8]">Active projects</h2>
             <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#F5F1E8]/70">{showProjects.length}</span>
@@ -161,7 +161,7 @@ function Dashboard() {
         </section>
 
         {/* Tasks */}
-        <section className="rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur">
+        <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur sm:rounded-3xl sm:p-6">
           <div className="mb-4 flex items-center justify-between gap-2">
             <h2 className="font-heading text-lg font-semibold text-[#F5F1E8]">Tasks</h2>
             <Link to="/tasks" className="rounded-full bg-[#123E42] px-3.5 py-1.5 text-xs font-semibold text-[#F5F1E8] ring-1 ring-white/10 transition hover:bg-[#174B50]">All tasks</Link>
@@ -194,7 +194,7 @@ function Dashboard() {
 
         {/* Quick links + matchday */}
         <div className="space-y-4">
-          <section className="rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur">
+          <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur sm:rounded-3xl sm:p-6">
             <h2 className="mb-4 font-heading text-lg font-semibold text-[#F5F1E8]">Quick links</h2>
             <div className="grid grid-cols-3 gap-2">
               {nav.map(({ to, label, icon: Icon }) => (
