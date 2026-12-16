@@ -117,7 +117,7 @@ function safeName(name: string) {
 }
 
 /** Build a multi-page A4 PDF from a rendered canvas. */
-function canvasToPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: string) {
+function buildPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: string) {
   const PAGE_W = 210;
   const PAGE_H = 297;
   const pdf = new JsPdf({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
@@ -140,8 +140,7 @@ function canvasToPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: 
       drawH,
     );
     pdf.setProperties({ title: filename.replace(/\.pdf$/i, "") });
-    pdf.save(filename);
-    return 1;
+    return pdf;
   }
 
   const mmPerPx = PAGE_W / canvas.width;
@@ -166,7 +165,6 @@ function canvasToPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: 
   };
   const search = Math.round(slicePx * 0.07);
   let y = 0;
-  let page = 0;
   while (y < canvas.height) {
     let h = Math.min(slicePx, canvas.height - y);
     // pull the page break back to the nearest blank line so no text is cut in half
@@ -190,11 +188,14 @@ function canvasToPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: 
     if (page > 0) pdf.addPage();
     pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, PAGE_W, h * mmPerPx);
     y += h;
-    page += 1;
   }
   pdf.setProperties({ title: filename.replace(/\.pdf$/i, "") });
-  pdf.save(filename);
-  return page;
+  return pdf;
+}
+
+/** Build and save. */
+function canvasToPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: string) {
+  buildPdf(JsPdf, canvas, filename).save(filename);
 }
 
 export type PdfExportOptions = {
@@ -204,8 +205,9 @@ export type PdfExportOptions = {
   scale?: number;
 };
 
-export async function downloadElementAsPdf(el: HTMLElement, filename: string, opts: PdfExportOptions = {}) {
-  const { h2c, JsPdf } = await ensureLibs();
+/** Render a DOM node to a white A4 canvas at print-friendly scale. */
+async function elementToCanvas(el: HTMLElement, opts: PdfExportOptions = {}) {
+  const { h2c } = await ensureLibs();
   try {
     await (document as any).fonts?.ready;
   } catch {
@@ -237,6 +239,33 @@ export async function downloadElementAsPdf(el: HTMLElement, filename: string, op
     el.removeAttribute(marker);
   }
 
+  return canvas;
+}
+
+export async function downloadElementAsPdf(el: HTMLElement, filename: string, opts: PdfExportOptions = {}) {
+  const { JsPdf } = await ensureLibs();
+  const canvas = await elementToCanvas(el, opts);
   const name = /\.pdf$/i.test(filename) ? filename : `${filename}.pdf`;
   canvasToPdf(JsPdf, canvas, safeName(name));
+}
+
+/**
+ * Same render and pagination, but opens the PDF in a new tab instead of saving,
+ * so a client can read a proposal or contract exactly as it was sent, then keep it.
+ */
+export async function openElementAsPdf(
+  el: HTMLElement,
+  filename: string,
+  opts: PdfExportOptions & { win?: Window | null } = {},
+) {
+  const { JsPdf } = await ensureLibs();
+  const canvas = await elementToCanvas(el, opts);
+  const name = /\.pdf$/i.test(filename) ? filename : `${filename}.pdf`;
+  const pdf = buildPdf(JsPdf, canvas, safeName(name));
+  const url = String(pdf.output("bloburl"));
+  // Callers open a blank tab up front (popup blockers ignore an await), so we just point it here.
+  const tab = opts.win ?? window.open(url, "_blank");
+  if (tab) tab.location.href = url;
+  else window.location.href = url;
+  return url;
 }

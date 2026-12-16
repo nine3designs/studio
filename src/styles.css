@@ -744,3 +744,453 @@ body:has(.studio-main) [data-sonner-toast] {
 .studio-main .n3-light [role="tablist"] { background-color: transparent !important; border-color: rgba(23, 75, 80, 0.15) !important; }
 .studio-main .n3-light [role="tab"] { color: rgba(39, 43, 43, 0.62) !important; }
 .studio-main .n3-light [role="tab"][data-state="active"] { background-color: rgba(23, 75, 80, 0.12) !important; color: #174B50 !important; }
+
+/* =========================================================================
+   CLIENT PORTAL · MATCHES THE DARK STUDIO SHELL · 2026-12-16
+   Nat: "could it be styled to match the theme of my admin side? put the menu
+   to the left also, match the colours." The block below is the studio dark
+   theme re-scoped to .portal-studio, so the client portal uses the same
+   petrol-to-graphite canvas, glass cards and cream ink as the admin side.
+   Paper documents (.doc-sheet / .invoice-doc) keep their light tokens.
+   ========================================================================= */
+/* =========================================================================
+   DARK STUDIO THEME · 2026-11-28 (Nat: "make it more dark mode, more pro")
+   Scoped to the studio app shell (.portal-studio) + overlays, so the client
+   portal and the auth screen are untouched. Page background is the petrol →
+   graphite gradient Nat specified.
+   ========================================================================= */
+:root {
+  --n3-ink: #F5F1E8;
+  --n3-muted: rgba(245, 241, 232, 0.6);
+  --n3-mist: #B7C2C4;
+  --n3-surface: rgba(255, 255, 255, 0.055);
+  --n3-surface-hi: rgba(255, 255, 255, 0.085);
+  --n3-line: rgba(255, 255, 255, 0.1);
+  --n3-line-soft: rgba(255, 255, 255, 0.07);
+}
+
+/* page background */
+.portal-studio {
+  background-color: #174b50;
+  background-image: linear-gradient(90deg, rgba(23, 75, 80, 1) 0%, rgba(39, 43, 43, 1) 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  color: var(--n3-ink);
+}
+body:has(.portal-studio) { background-color: #272b2b; }
+
+/* type */
+.portal-studio h1,
+.portal-studio h2,
+.portal-studio h3,
+.portal-studio .text-primary-deep { color: var(--n3-ink) !important; }
+.portal-studio .text-primary,
+.portal-studio .text-primary-soft,
+.portal-studio .eyebrow { color: var(--n3-mist) !important; }
+.portal-studio .text-muted-foreground { color: var(--n3-muted) !important; }
+.portal-studio .text-success { color: #7ad3a5 !important; }
+.portal-studio .text-destructive { color: #f2907f !important; }
+
+/* card surfaces */
+.portal-studio .bg-card,
+.portal-studio .bg-white,
+.portal-studio .bg-white\/70,
+.portal-studio .bg-white\/80,
+.portal-studio .bg-cream,
+.portal-studio .bg-secondary,
+.portal-studio .bg-muted,
+.portal-studio .bg-background\/70,
+.portal-studio .bg-background\/60 {
+  background-color: var(--n3-surface) !important;
+  border-color: var(--n3-line) !important;
+  color: var(--n3-ink);
+}
+.portal-studio .bg-card {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 20px 50px -32px rgba(0, 0, 0, 0.75);
+}
+.portal-studio .bg-card:hover { box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.8); }
+.portal-studio .bg-accent\/50,
+.portal-studio .bg-accent { background-color: rgba(255, 255, 255, 0.07) !important; }
+
+/* safety net: any light-opacity surface left over from the light theme must read
+   as dark glass, otherwise pale ink lands on a near-white card (pricing bug) */
+.portal-studio .bg-white\/40,
+.portal-studio .bg-white\/45,
+.portal-studio .bg-white\/50,
+.portal-studio .bg-white\/55,
+.portal-studio .bg-white\/60,
+.portal-studio .bg-white\/65,
+.portal-studio .bg-white\/90,
+.portal-studio .bg-white\/95,
+.portal-studio .bg-cream\/60,
+.portal-studio .bg-cream\/70,
+.portal-studio .bg-cream\/80 {
+  background-color: var(--n3-surface) !important;
+  border-color: var(--n3-line) !important;
+  color: var(--n3-ink);
+}
+
+/* primary at partial opacity reads as muddy teal on dark; lift it to mist */
+.portal-studio .text-primary\/60,
+.portal-studio .text-primary\/70,
+.portal-studio .text-primary\/80,
+.portal-studio .text-primary\/90 { color: var(--n3-mist) !important; }
+
+/* lines */
+.portal-studio .border,
+.portal-studio [class*="border-white/"],
+.portal-studio .border-border\/60,
+.portal-studio .border-border\/50 { border-color: var(--n3-line) !important; }
+.portal-studio tr { border-color: var(--n3-line-soft) !important; }
+.portal-studio thead th { color: var(--n3-muted) !important; }
+.portal-studio footer { color: var(--n3-muted) !important; border-color: var(--n3-line) !important; }
+
+/* form controls */
+.portal-studio input,
+.portal-studio select,
+.portal-studio textarea {
+  background-color: rgba(255, 255, 255, 0.05) !important;
+  border-color: var(--n3-line) !important;
+  color: var(--n3-ink) !important;
+}
+.portal-studio input::placeholder,
+.portal-studio textarea::placeholder { color: rgba(245, 241, 232, 0.38) !important; }
+.portal-studio select option { background-color: #123e42; color: #f5f1e8; }
+.portal-studio input[type="checkbox"], .portal-studio input[type="radio"] { accent-color: #b7c2c4; }
+.portal-studio input:focus, .portal-studio textarea:focus, .portal-studio select:focus {
+  box-shadow: 0 0 0 3px rgba(183, 194, 196, 0.16) !important;
+  border-color: rgba(183, 194, 196, 0.55) !important;
+}
+
+/* buttons */
+.portal-studio .bg-primary { background-image: linear-gradient(135deg, #22686f, #174b50) !important; color: #f5f1e8 !important; }
+.portal-studio .hover\:bg-primary-deep:hover { background-color: #123e42 !important; }
+
+/* tabs */
+/* Active tab is a porcelain chip with petrol ink · cream ink on a light chip
+   (the old bg-background chip) was unreadable on the client page. */
+.portal-studio [role="tablist"] {
+  background-color: rgba(255, 255, 255, 0.07) !important;
+  border-color: var(--n3-line) !important;
+  gap: 2px;
+}
+.portal-studio [role="tab"][data-state="active"] {
+  background-color: #f5f1e8 !important;
+  color: #174b50 !important;
+  font-weight: 600 !important;
+  box-shadow: 0 8px 20px -14px rgba(0, 0, 0, 0.9);
+}
+.portal-studio [role="tab"] { color: rgba(245, 241, 232, 0.68) !important; }
+.portal-studio [role="tab"]:hover { color: #f5f1e8 !important; }
+
+/* progress + misc */
+.portal-studio .zd-progress { background-color: rgba(255, 255, 255, 0.12); }
+.portal-studio .zd-tabs { background-color: rgba(255, 255, 255, 0.05) !important; border-color: var(--n3-line) !important; }
+
+/* overlays rendered outside .portal-studio (dialogs, palette) */
+body:has(.portal-studio) [role="dialog"],
+body:has(.portal-studio) [role="alertdialog"]:not([data-sonner-toast]) {
+  background-color: #12292c !important;
+  border: 1px solid var(--n3-line) !important;
+  color: var(--n3-ink) !important;
+}
+body:has(.portal-studio) [role="dialog"] h1, body:has(.portal-studio) [role="dialog"] h2, body:has(.portal-studio) [role="dialog"] h3,
+body:has(.portal-studio) [role="dialog"] .text-primary-deep, body:has(.portal-studio) [role="dialog"] .font-light { color: var(--n3-ink) !important; }
+body:has(.portal-studio) [role="dialog"] .text-muted-foreground { color: var(--n3-muted) !important; }
+body:has(.portal-studio) [role="dialog"] input, body:has(.portal-studio) [role="dialog"] select, body:has(.portal-studio) [role="dialog"] textarea {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  border-color: var(--n3-line) !important;
+  color: var(--n3-ink) !important;
+}
+body:has(.portal-studio) [role="dialog"] select option { background-color: #123e42; color: #f5f1e8; }
+body:has(.portal-studio) [role="dialog"] label { color: rgba(245, 241, 232, 0.78); }
+body:has(.portal-studio) [cmdk-root] {
+  background: #12292c !important;
+  border-color: var(--n3-line) !important;
+  color: var(--n3-ink);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6) !important;
+}
+body:has(.portal-studio) [cmdk-item][data-selected="true"] { background: rgba(255, 255, 255, 0.1) !important; }
+body:has(.portal-studio) [cmdk-group-heading] { color: rgba(245, 241, 232, 0.5) !important; }
+
+/* scrollbars on dark */
+.portal-studio .dash-underline { height: 4px; width: 110px; border-radius: 999px; background: linear-gradient(90deg, #dce9e5, rgba(183, 194, 196, 0.18)); }
+.portal-studio ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+.portal-studio ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.3); border: 2px solid transparent; background-clip: content-box; }
+
+/* paper documents stay light */
+.portal-studio .invoice-doc,
+.portal-studio .doc-sheet,
+.portal-studio .print-area {
+  background-color: #ffffff !important;
+  color: #174b50;
+  border-color: transparent !important;
+  box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.55) !important;
+}
+.portal-studio .invoice-doc h1, .portal-studio .invoice-doc h2, .portal-studio .invoice-doc h3,
+.portal-studio .doc-sheet h1, .portal-studio .doc-sheet h2, .portal-studio .doc-sheet h3,
+.portal-studio .invoice-doc .text-primary-deep, .portal-studio .doc-sheet .text-primary-deep { color: #174b50 !important; }
+.portal-studio .doc-sheet .text-muted-foreground, .portal-studio .invoice-doc .text-muted-foreground { color: #6b7570 !important; }
+.portal-studio .doc-sheet input, .portal-studio .doc-sheet select, .portal-studio .doc-sheet textarea { background-color: #ffffff !important; color: #292a2c !important; }
+
+/* ---- sidebar: selected item (Nat's reference, Nine3 palette) ---- */
+.bg-sidebar a { border-radius: 0.85rem !important; }
+.bg-sidebar a svg { color: rgba(245, 241, 232, 0.55); transition: color 0.15s ease; }
+.bg-sidebar a:hover svg { color: var(--n3-mist); }
+.bg-sidebar a.nav-active {
+  position: relative;
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #f5f1e8 !important;
+  box-shadow: inset 0 0 0 1px rgba(183, 194, 196, 0.18);
+}
+.bg-sidebar a.nav-active svg { color: var(--n3-mist) !important; }
+.bg-sidebar a.nav-active::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 24px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #dce9e5, #b7c2c4);
+}
+
+/* sidebar nav items · roomy + rounded, selected = light pill + mist accent bar */
+.bg-sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgba(245, 241, 232, 0.72);
+  text-decoration: none;
+}
+.bg-sidebar nav a:hover { background: rgba(255, 255, 255, 0.07); color: #f5f1e8; }
+.bg-sidebar a.nav-active,
+.bg-sidebar a[aria-current="page"] {
+  position: relative;
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #f5f1e8 !important;
+  box-shadow: inset 0 0 0 1px rgba(183, 194, 196, 0.18);
+}
+.bg-sidebar a.nav-active svg,
+.bg-sidebar a[aria-current="page"] svg { color: var(--n3-mist) !important; }
+.bg-sidebar a.nav-active::before,
+.bg-sidebar a[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 24px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #dce9e5, #b7c2c4);
+}
+
+/* sidebar sits a shade darker than the page so the nav reads as its own panel */
+.bg-sidebar {
+  background-color: #0d3033 !important;
+  background-image: linear-gradient(180deg, #123e42 0%, #0d3033 55%, #0a2427 100%) !important;
+}
+
+/* =========================================================================
+   DARK TOKEN LAYER · 2026-11-28
+   The light design was built on these tokens, so remapping them inside the
+   studio shell fixes text that was inheriting dark ink on the new dark cards
+   (text-foreground, text-primary, popovers, selects, dropdowns, badges, toasts).
+   Portal + auth sit outside .portal-studio and keep the light values.
+   ========================================================================= */
+.portal-studio,
+body:has(.portal-studio) [role="dialog"],
+body:has(.portal-studio) [role="alertdialog"],
+body:has(.portal-studio) [role="listbox"],
+body:has(.portal-studio) [role="menu"],
+body:has(.portal-studio) [role="menubar"],
+body:has(.portal-studio) [cmdk-root],
+body:has(.portal-studio) [data-radix-popper-content-wrapper],
+body:has(.portal-studio) [data-sonner-toast] {
+  --background: #113134;
+  --cream: rgba(255, 255, 255, 0.045);
+  --foreground: #f5f1e8;
+  --card: rgba(255, 255, 255, 0.055);
+  --card-foreground: #f5f1e8;
+  --popover: #103033;
+  --popover-foreground: #f5f1e8;
+  --primary: #2f7c83;
+  --primary-deep: #123e42;
+  --primary-soft: #8fb8bb;
+  --primary-foreground: #f5f1e8;
+  --gold: #dce9e5;
+  --gold-soft: #eaf2ef;
+  --gold-foreground: #123e42;
+  --secondary: rgba(255, 255, 255, 0.07);
+  --secondary-foreground: #f5f1e8;
+  --muted: rgba(255, 255, 255, 0.06);
+  --muted-foreground: rgba(245, 241, 232, 0.62);
+  --accent: rgba(255, 255, 255, 0.1);
+  --accent-foreground: #f5f1e8;
+  --destructive: #e07b6a;
+  --destructive-foreground: #2a1310;
+  --success: #7ad3a5;
+  --border: rgba(255, 255, 255, 0.1);
+  --input: rgba(255, 255, 255, 0.16);
+  --ring: #b7c2c4;
+}
+
+/* badge + chip tones need explicit dark-safe pairs (compound classes) */
+.portal-studio .bg-gold\/20,
+.portal-studio .bg-gold\/15 { background-color: rgba(232, 178, 92, 0.16) !important; }
+.portal-studio .bg-gold\/20.text-primary-deep,
+.portal-studio .bg-gold\/15.text-primary-deep { color: #e8b25c !important; }
+.portal-studio .bg-primary\/10.text-primary { background-color: rgba(183, 194, 196, 0.14) !important; color: #dce9e5 !important; }
+.portal-studio .bg-success\/15.text-success { color: #7ad3a5 !important; }
+.portal-studio .bg-destructive\/15.text-destructive { color: #f2907f !important; }
+
+/* paper documents get the light tokens back so nothing turns white-on-white */
+.portal-studio .invoice-doc,
+.portal-studio .doc-sheet,
+.portal-studio .print-area {
+  --background: #ffffff;
+  --foreground: #292a2c;
+  --card: #ffffff;
+  --card-foreground: #292a2c;
+  --popover: #ffffff;
+  --popover-foreground: #292a2c;
+  --primary: #174b50;
+  --primary-deep: #174b50;
+  --muted: #f3f1ec;
+  --muted-foreground: #6b7570;
+  --accent: #efece5;
+  --accent-foreground: #174b50;
+  --secondary: #efece5;
+  --secondary-foreground: #174b50;
+  --border: rgba(23, 75, 80, 0.16);
+  --input: rgba(23, 75, 80, 0.2);
+  --gold: #dce9e5;
+  --gold-foreground: #174b50;
+  color: #292a2c;
+}
+.portal-studio .invoice-doc .text-foreground,
+.portal-studio .doc-sheet .text-foreground { color: #292a2c !important; }
+.portal-studio .invoice-doc .text-primary,
+.portal-studio .doc-sheet .text-primary { color: #174b50 !important; }
+
+/* the old light page shell gradient must not survive the dark theme */
+.portal-studio .dash-wrap,
+.dash-wrap {
+  background: transparent !important;
+  border-radius: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  min-width: 0;
+}
+
+/* =========================================================================
+   LIGHT PANELS INSIDE THE DARK STUDIO · 2026-12-16
+   Nat prefers cream / light-blue cards for anything text-heavy. The dark
+   theme above forces cream ink with !important, which erased text on those
+   panels. Anything marked .n3-light re-asserts dark ink and white controls
+   inside it. Higher specificity, same !important, so it wins cleanly.
+   ========================================================================= */
+.portal-studio .n3-light { color: #272B2B !important; }
+.portal-studio .n3-light h1,
+.portal-studio .n3-light h2,
+.portal-studio .n3-light h3,
+.portal-studio .n3-light h4,
+.portal-studio .n3-light .text-primary-deep { color: #174B50 !important; }
+.portal-studio .n3-light .text-muted-foreground { color: rgba(39, 43, 43, 0.62) !important; }
+.portal-studio .n3-light .text-primary,
+.portal-studio .n3-light .text-primary-soft,
+.portal-studio .n3-light .eyebrow { color: #174B50 !important; }
+.portal-studio .n3-light .text-primary\/60,
+.portal-studio .n3-light .text-primary\/70,
+.portal-studio .n3-light .text-primary\/80,
+.portal-studio .n3-light .text-primary\/90 { color: rgba(23, 75, 80, 0.72) !important; }
+.portal-studio .n3-light .text-success { color: #2E6B52 !important; }
+.portal-studio .n3-light .text-destructive { color: #A8413A !important; }
+
+/* inner cards read as white paper on the tinted panel */
+.portal-studio .n3-light .bg-card,
+.portal-studio .n3-light .bg-white,
+.portal-studio .n3-light .bg-white\/70,
+.portal-studio .n3-light .bg-white\/80,
+.portal-studio .n3-light .bg-cream,
+.portal-studio .n3-light .bg-secondary,
+.portal-studio .n3-light .bg-muted {
+  background-color: rgba(255, 255, 255, 0.66) !important;
+  border-color: rgba(23, 75, 80, 0.15) !important;
+  color: #272B2B !important;
+  box-shadow: none;
+}
+.portal-studio .n3-light .bg-accent,
+.portal-studio .n3-light .bg-accent\/50,
+.portal-studio .n3-light .hover\:bg-accent:hover {
+  background-color: rgba(23, 75, 80, 0.08) !important;
+  color: #272B2B !important;
+}
+
+/* lines */
+.portal-studio .n3-light .border,
+.portal-studio .n3-light .border-border,
+.portal-studio .n3-light .border-border\/60,
+.portal-studio .n3-light .border-border\/50,
+.portal-studio .n3-light [class*="border-white/"] { border-color: rgba(23, 75, 80, 0.16) !important; }
+.portal-studio .n3-light tr { border-color: rgba(23, 75, 80, 0.12) !important; }
+.portal-studio .n3-light thead th { color: rgba(39, 43, 43, 0.6) !important; }
+
+/* controls on paper, not glass */
+.portal-studio .n3-light input,
+.portal-studio .n3-light select,
+.portal-studio .n3-light textarea {
+  background-color: #ffffff !important;
+  border-color: rgba(23, 75, 80, 0.22) !important;
+  color: #272B2B !important;
+}
+.portal-studio .n3-light select option { background-color: #ffffff; color: #272B2B; }
+.portal-studio .n3-light input::placeholder,
+.portal-studio .n3-light textarea::placeholder { color: rgba(39, 43, 43, 0.42) !important; }
+.portal-studio .n3-light input[type="checkbox"],
+.portal-studio .n3-light input[type="radio"] { accent-color: #174B50; }
+
+/* tabs sitting on a light panel */
+.portal-studio .n3-light [role="tablist"] { background-color: transparent !important; border-color: rgba(23, 75, 80, 0.15) !important; }
+.portal-studio .n3-light [role="tab"] { color: rgba(39, 43, 43, 0.62) !important; }
+.portal-studio .n3-light [role="tab"][data-state="active"] { background-color: rgba(23, 75, 80, 0.12) !important; color: #174B50 !important; }
+
+/* portal side navigation · same shape as the studio sidebar */
+.portal-nav { display: flex; flex-direction: column; gap: .25rem; }
+.portal-nav button {
+  display: flex; align-items: center; gap: .8rem;
+  width: 100%; border-radius: .85rem; padding: .62rem .8rem;
+  font-size: .875rem; font-weight: 500; text-align: left;
+  color: rgba(245,241,232,.68); background: transparent; border: 0;
+  transition: background .15s ease, color .15s ease;
+}
+.portal-nav button:hover { background: rgba(255,255,255,.07); color: #F5F1E8; }
+.portal-nav button svg { width: 18px; height: 18px; flex: none; color: rgba(245,241,232,.5); transition: color .15s ease; }
+.portal-nav button:hover svg { color: var(--n3-mist, #B7C2C4); }
+.portal-nav button[data-active="true"] {
+  position: relative; background: rgba(255,255,255,.1) !important;
+  color: #F5F1E8 !important; box-shadow: inset 0 0 0 1px rgba(183,194,196,.18);
+}
+.portal-nav button[data-active="true"] svg { color: var(--n3-mist, #B7C2C4) !important; }
+.portal-nav button[data-active="true"]::before {
+  content: ""; position: absolute; left: -12px; top: 50%; transform: translateY(-50%);
+  width: 3px; height: 22px; border-radius: 999px;
+  background: linear-gradient(180deg,#DCE9E5,#B7C2C4);
+}
+.portal-aside {
+  background-color: #0D3033 !important;
+  background-image: linear-gradient(180deg,#123E42 0%,#0D3033 55%,#0A2427 100%) !important;
+}
+/* the client's name block at the top of the sidebar */
+.portal-aside .portal-who { border-bottom: 1px solid rgba(255,255,255,.08); }
+/* quote figures read as cream on glass */
+.portal-stat { border-radius: 1rem; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.05); padding: .9rem 1rem; }
+.portal-stat p:first-child { font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; color: rgba(245,241,232,.55); }
+.portal-stat p:last-child { margin-top: .3rem; font-size: 1.35rem; font-weight: 700; color: #F5F1E8; font-family: "Jost", sans-serif; }
