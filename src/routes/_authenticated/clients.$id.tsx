@@ -453,10 +453,33 @@ function ClientProjects({ client }: { client: any }) {
   const milestones = useRows("milestones").data ?? [];
   const cards = useRows("board_cards", { eq: ["client_id", client.id] }).data ?? [];
   const saveMs = useSave("milestones");
+  const saveProject = useSave("projects", "Project updated");
+  const removeProject = useRemove("projects", "Project deleted");
   const navigate = useNavigate();
   const [addOpen, setAddOpen] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const openCards = cards.filter((c: any) => c.status !== "done");
+
+  // Copy a project and its milestones so a repeat job takes seconds.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async function duplicateProject(p: any, ms: any[]) {
+    try {
+      const row = await saveProject.mutateAsync({
+        client_id: client.id,
+        name: `${p.name} (copy)`,
+        status: "active",
+        start_date: new Date().toISOString().slice(0, 10),
+        due_date: p.due_date ?? null,
+        budget: p.budget ?? null,
+      });
+      if (ms.length && row?.id) {
+        await db.from("milestones").insert(ms.map((m, i) => ({ project_id: row.id, title: m.title, due_date: m.due_date ?? null, position: i })));
+      }
+      toast.success("Project duplicated");
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -483,14 +506,46 @@ function ClientProjects({ client }: { client: any }) {
           return (
             <section key={p.id} className={panelCls}>
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-heading text-base font-semibold text-[#174B50]">{p.name}</h3>
+                <div className="min-w-0">
+                  <h3 className="truncate font-heading text-base font-semibold text-[#174B50]">{p.name}</h3>
                   <p className="text-xs text-[#272B2B]/55">
                     Due {fmtDate(p.due_date)}
                     {p.budget ? ` · ${money(p.budget)}` : ""}
+                    {ms.length > 0 ? ` · ${done}/${ms.length} milestones` : ""}
                   </p>
                 </div>
                 <StatusBadge status={p.status} />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <select
+                  aria-label={`Status for ${p.name}`}
+                  className={`h-9 rounded-md border px-2 text-xs ${lightInput}`}
+                  value={p.status ?? "active"}
+                  onChange={(e) => saveProject.mutate({ id: p.id, status: e.target.value })}
+                >
+                  <option value="active">Active</option>
+                  <option value="on_hold">On hold</option>
+                  <option value="completed">Completed</option>
+                </select>
+                <input
+                  type="date"
+                  aria-label={`Due date for ${p.name}`}
+                  className={`h-9 rounded-md border px-2 text-xs ${lightInput}`}
+                  value={p.due_date ?? ""}
+                  onChange={(e) => saveProject.mutate({ id: p.id, due_date: e.target.value || null })}
+                />
+                <Button size="sm" variant="outline" className={`h-9 ${lightBtn}`} onClick={() => duplicateProject(p, ms)}>
+                  <Copy className="h-3.5 w-3.5" /> Duplicate
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Delete ${p.name}`}
+                  className="h-9 px-2 text-[#A8413A] hover:bg-[#A8413A]/10 hover:text-[#A8413A]"
+                  onClick={() => { if (confirm(`Delete "${p.name}"? Milestones will go with it.`)) removeProject.mutate(p.id); }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
               </div>
               {ms.length > 0 && (
                 <>
@@ -615,19 +670,102 @@ function ClientInvoices({ client }: { client: any }) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+// Standard templates Nat already keeps · one click makes a draft for this client, ready to send for signature.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function NewDocDialog({ client, open, onOpenChange }: { client: any; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const all = useRows("templates", { order: "name", asc: true }).data ?? [];
+  const save = useSave("proposals", "Draft created");
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const templates = all.filter((t: any) => ["proposal", "contract", "reference"].includes(t.kind));
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async function create(t: any) {
+    setBusy(true);
+    try {
+      const row = await save.mutateAsync({
+        client_id: client.id,
+        kind: t.kind,
+        title: `${t.name} · ${client.name}`,
+        body: String(t.body ?? "").replaceAll("{client}", client.name ?? ""),
+        items: Array.isArray(t.items) ? t.items : [],
+        status: "draft",
+      });
+      onOpenChange(false);
+      navigate({ to: "/documents/$id", params: { id: row.id } });
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+    setBusy(false);
+  }
+
+  const groups = [
+    ["contract", "Contracts to sign"],
+    ["proposal", "Proposals"],
+    ["reference", "Handy documents"],
+  ] as const;
+
+  return (
+    <FormDialog open={open} onOpenChange={onOpenChange} title={`New document for ${client.name}`}>
+      <p className="text-sm text-[#F5F1E8]/70">
+        Pick a template · it becomes a draft you can tweak, then send. The client can read it, download a PDF and sign it in their portal.
+      </p>
+      <div className="mt-4 space-y-4">
+        {groups.map(([kind, label]) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const list = templates.filter((t: any) => t.kind === kind);
+          if (!list.length) return null;
+          return (
+            <div key={kind}>
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B7C2C4]">{label}</p>
+              <ul className="space-y-2">
+                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                {list.map((t: any) => (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => create(t)}
+                      className="flex w-full items-start gap-3 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-left transition hover:border-white/25 hover:bg-white/[0.09] disabled:opacity-50"
+                    >
+                      <FileText className="mt-0.5 h-4 w-4 shrink-0 text-[#B7C2C4]" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-[#F5F1E8]">{t.name}</span>
+                        {t.description && <span className="block truncate text-xs text-[#F5F1E8]/55">{t.description}</span>}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    </FormDialog>
+  );
+}
+
 function ClientDocuments({ client }: { client: any }) {
   const rows = useRows("proposals", { eq: ["client_id", client.id] }).data ?? [];
   const save = useSave("proposals", "Saved");
   const navigate = useNavigate();
+  const [docOpen, setDocOpen] = useState(false);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[#272B2B]/60">{rows.length} document{rows.length === 1 ? "" : "s"} sent to this client</p>
-        <Button size="sm" variant="outline" onClick={() => navigate({ to: "/proposals" })}>
-          <FileText className="h-4 w-4" /> Open proposals
-        </Button>
+        <p className="text-sm text-[#272B2B]/60">{rows.length} document{rows.length === 1 ? "" : "s"} for this client</p>
+        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:flex-wrap">
+          <Button size="sm" className="h-10 justify-center sm:h-8" onClick={() => setDocOpen(true)}>
+            <Plus className="h-4 w-4" /> New from template
+          </Button>
+          <Button size="sm" variant="outline" className="h-10 justify-center sm:h-8" onClick={() => navigate({ to: "/proposals" })}>
+            <FileText className="h-4 w-4" /> All documents
+          </Button>
+        </div>
       </div>
+      <NewDocDialog client={client} open={docOpen} onOpenChange={setDocOpen} />
       {rows.length === 0 ? (
         <Empty>Nothing sent yet · proposals and contracts appear here once created.</Empty>
       ) : (
@@ -641,7 +779,7 @@ function ClientDocuments({ client }: { client: any }) {
               {rows.map((r: any) => (
                 <tr key={r.id} className="border-t border-[#174B50]/10">
                   <td className="p-2 sm:p-3">
-                    <p className="font-medium text-[#174B50]">{r.title}</p>
+                    <Link to="/documents/$id" params={{ id: r.id }} className="font-medium text-[#174B50] underline-offset-4 hover:underline">{r.title}</Link>
                     {r.status === "accepted" && <p className="text-xs text-[#272B2B]/55">Signed by {r.accepted_name} · {fmtDate(r.accepted_at)}</p>}
                   </td>
                   <td className="hidden p-2 capitalize text-[#272B2B]/70 sm:table-cell sm:p-3">{r.kind}</td>
