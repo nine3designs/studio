@@ -105,7 +105,7 @@ export const getPortal = createServerFn({ method: "POST" })
       isStandard ? admin.from("projects").select("id, name, description, status, due_date, kind, quote_amount, quote_status, quote_sent_on, deposit_amount, deposit_paid_on, full_project_price, discovery_credit, pricing_notes, milestones(id, title, due_date, done, position)").eq("client_id", cid).order("created_at", { ascending: false }) : skip,
       isPm ? skip : admin.from("deliverables").select("*").eq("client_id", cid).order("created_at", { ascending: false }),
       isSports ? skip : admin.from("invoices").select("id, number, issue_date, due_date, status, items, tax_rate, paid_at, project_id").eq("client_id", cid).neq("status", "draft").order("issue_date", { ascending: false }),
-      isStandard ? admin.from("proposals").select("id, kind, title, body, items, status, accepted_name, accepted_at, created_at").eq("client_id", cid).neq("status", "draft").order("created_at", { ascending: false }) : skip,
+      isStandard ? admin.from("proposals").select("id, kind, title, body, items, status, accepted_name, accepted_at, accepted_signature, created_at").eq("client_id", cid).neq("status", "draft").order("created_at", { ascending: false }) : skip,
       isSports ? admin.from("sports_fixtures").select("*").eq("client_id", cid).order("match_date") : skip,
       isSports ? admin.from("tasks").select("id, title, notes, status, priority, due_date").eq("client_id", cid).order("created_at") : skip,
       admin.from("activity_log").select("id, message, actor, created_at").eq("client_id", cid).order("created_at", { ascending: false }).limit(15),
@@ -152,7 +152,7 @@ export const getPortal = createServerFn({ method: "POST" })
 type Action =
   | { type: "onboarding"; id: string; done: boolean }
   | { type: "proof"; id: string; decision: "approved" | "revision"; feedback?: string }
-  | { type: "accept"; id: string; name: string }
+  | { type: "accept"; id: string; name: string; signature?: string }
   | { type: "uploadUrl"; fileName: string }
   | { type: "recordUpload"; path: string; fileName: string; title?: string; kind?: string }
   | { type: "bookCall"; date: string; time?: string; kind?: string; name?: string; notes?: string }
@@ -206,7 +206,17 @@ export const portalAction = createServerFn({ method: "POST" })
     if (a.type === "accept") {
       const name = a.name?.trim();
       if (!name) throw new Error("Please type your full name to accept.");
-      const { data: row } = await admin.from("proposals").update({ status: "accepted", accepted_name: name.slice(0, 200), accepted_at: new Date().toISOString() }).eq("id", a.id).eq("client_id", cid).eq("status", "sent").select("title, kind").maybeSingle();
+      const sig = typeof a.signature === "string" ? a.signature.trim() : "";
+      if (sig && !sig.startsWith("data:image/")) throw new Error("That signature could not be read · please sign again.");
+      if (sig.length > 400000) throw new Error("That signature is too large · please sign again.");
+      const { data: row } = await admin
+        .from("proposals")
+        .update({ status: "accepted", accepted_name: name.slice(0, 200), accepted_at: new Date().toISOString(), accepted_signature: sig || null })
+        .eq("id", a.id)
+        .eq("client_id", cid)
+        .eq("status", "sent")
+        .select("title, kind")
+        .maybeSingle();
       if (!row) throw new Error("This document can no longer be accepted.");
       await log(`Accepted ${row.kind}: ${row.title} (signed ${name})`);
       return { ok: true };

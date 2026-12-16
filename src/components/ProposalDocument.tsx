@@ -23,7 +23,7 @@ const PETROL = "#174B50";
 // sections, price line, dual signature blocks and contact footer.
 // Spacing is deliberately tight so a full proposal lands on one A4 page
 // without the PDF export shrinking it to unreadable.
-export function ProposalDocument({ meta, body, ref }: { meta: DocMeta; body: string; ref?: Ref<HTMLDivElement> }) {
+export function ProposalDocument({ meta, body, signatureUrl, ref }: { meta: DocMeta; body: string; signatureUrl?: string; ref?: Ref<HTMLDivElement> }) {
   const label = meta.kind === "contract" ? "CONTRACT" : "PROPOSAL";
   const sigLine = <span className="mt-5 block border-t border-[#131717]/50" style={{ width: "9rem" }} />;
   return (
@@ -84,6 +84,7 @@ export function ProposalDocument({ meta, body, ref }: { meta: DocMeta; body: str
           <p className="mt-2 text-[12px] font-semibold leading-snug">{meta.clientName}</p>
           {meta.business && <p className="text-[11px] leading-snug">Business: {meta.business}</p>}
           <p className="mt-3.5 text-[11px] leading-snug">Date: {meta.agreementDate || "______________"}</p>
+          {signatureUrl && <img src={signatureUrl} alt="Client signature" className="mt-2 h-12 w-auto" />}
           {sigLine}
           <p className="mt-0.5 text-[10px] text-[#131717]/60">Signature</p>
         </div>
