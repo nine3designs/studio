@@ -10,7 +10,7 @@ import { Empty, FormDialog, PageHeader, QuickForm, StatusBadge } from "@/compone
 import { db, logActivity, useRemove, useRows, useSave } from "@/lib/db";
 import { fmtDate, money } from "@/lib/format";
 
-export const Route = createFileRoute("/_authenticated/projects")({
+export const Route = createFileRoute("/_authenticated/projects/")({
   head: () => ({ meta: [{ title: "Projects · Nine3 Studio" }] }),
   component: Projects,
 });
@@ -224,13 +224,13 @@ function ProjectCard({
           <div className="min-w-0">
           <p className="eyebrow">{p.clients?.name ?? "Internal"}</p>
           <h3 className="mt-1 text-lg font-medium text-primary-deep">
-            <a href={`/projects/${p.id}`} className="underline-offset-4 hover:underline">{p.name}</a>
+            <Link to="/projects/$id" params={{ id: p.id }} className="underline-offset-4 hover:underline">{p.name}</Link>
           </h3>
           <p className="text-xs text-muted-foreground">Due {fmtDate(p.due_date)}{p.budget ? ` · ${money(p.budget)}` : ""}</p>
           </div>
         </div>
         <div className="flex items-center gap-2"><StatusBadge status={p.status} />
-          <a href={`/projects/${p.id}`} className="rounded-full border border-white/12 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground hover:text-primary">Open</a>
+          <Link to="/projects/$id" params={{ id: p.id }} className="rounded-full border border-white/12 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground hover:text-primary">Open</Link>
           <button title="Duplicate project" onClick={onDuplicate} className="text-muted-foreground hover:text-primary"><Copy className="h-4 w-4" /></button>
           <button onClick={onEdit} className="text-muted-foreground hover:text-primary"><Pencil className="h-4 w-4" /></button>
           <button onClick={onDelete} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>

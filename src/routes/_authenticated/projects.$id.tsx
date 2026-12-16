@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowLeft, Check, ClipboardList, FileText, Flag, Pencil, Plus, Receipt, Trash2, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,11 @@ function ProjectPage() {
   const [milestoneDue, setMilestoneDue] = useState("");
   const [customDesc, setCustomDesc] = useState("");
   const [customAmount, setCustomAmount] = useState("");
+  const [notes, setNotes] = useState(String(p?.notes ?? ""));
+  // Keep the notepad in step when the project record loads or is refetched.
+  useEffect(() => {
+    setNotes(String(p?.notes ?? ""));
+  }, [p?.id, p?.notes]);
 
   if (!p) {
     return (
@@ -420,6 +425,25 @@ function ProjectPage() {
             ) : (
               <p className={muted + " mt-2"}>No client linked · edit the project to attach one.</p>
             )}
+          </section>
+
+          <section className={glass}>
+            <div className={cardTitle}>
+              <span className="flex items-center gap-2"><Pencil className="h-4 w-4" style={{ color: MIST }} /> Notes</span>
+              <span className="text-[11px] font-semibold text-[#F5F1E8]/45">Proposal, calls, print specs…</span>
+            </div>
+            <textarea
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              onBlur={() => { if (notes !== String(p.notes ?? "")) saveProject.mutate({ id: p.id, notes }); }}
+              rows={7}
+              placeholder="Jot anything worth remembering about this project. Saves when you click away."
+              className="mt-3 w-full resize-y rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2.5 text-sm leading-relaxed text-[#F5F1E8] placeholder:text-[#F5F1E8]/35 focus:border-white/30 focus:outline-none"
+            />
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <span className={muted}>{notes !== String(p.notes ?? "") ? "Unsaved changes" : "All saved"}</span>
+              <Button size="sm" className="h-8" disabled={notes === String(p.notes ?? "")} onClick={() => saveProject.mutate({ id: p.id, notes })}>Save notes</Button>
+            </div>
           </section>
         </div>
       </div>

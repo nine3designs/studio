@@ -147,7 +147,7 @@ function Dashboard() {
               {showProjects.map((p) => (
                 <li key={p.id} className="rounded-xl border border-white/[0.07] bg-white/[0.04] px-4 py-3 transition-colors hover:border-white/15 hover:bg-white/[0.07]">
                   <div className="flex items-start justify-between gap-2">
-                    <Link to="/projects" className="min-w-0 truncate text-sm font-semibold text-[#F5F1E8] underline-offset-4 hover:underline">{p.name}</Link>
+                    <Link to="/projects/$id" params={{ id: p.id }} className="min-w-0 truncate text-sm font-semibold text-[#F5F1E8] underline-offset-4 hover:underline">{p.name}</Link>
                     <StatusBadge status={p.status} />
                   </div>
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#F5F1E8]/62">

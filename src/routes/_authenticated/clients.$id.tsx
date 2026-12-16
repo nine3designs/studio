@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowRight,
   Check,
   CheckCircle2,
   Clock3,
@@ -484,7 +485,7 @@ function ClientProjects({ client }: { client: any }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[#272B2B]/60">{projects.length} project{projects.length === 1 ? "" : "s"} · {cards.length} task cards</p>
+        <p className="text-sm text-[#F5F1E8]/65">{projects.length} project{projects.length === 1 ? "" : "s"} · {cards.length} task cards</p>
         <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:flex-wrap">
           <Button size="sm" className="h-10 justify-center sm:h-8" onClick={() => setAddOpen(true)}><Plus className="h-4 w-4" /> Add project</Button>
           <Button size="sm" variant="outline" className="h-10 justify-center sm:h-8" onClick={() => navigate({ to: "/projects" })}>
@@ -496,80 +497,36 @@ function ClientProjects({ client }: { client: any }) {
       {projects.length === 0 ? (
         <Empty>No projects yet · create one from the Projects page.</Empty>
       ) : (
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        projects.map((p: any) => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const ms = milestones.filter((m: any) => m.project_id === p.id).sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const done = ms.filter((m: any) => m.done).length;
-          const pct = ms.length ? Math.round((done / ms.length) * 100) : 0;
-          return (
-            <section key={p.id} className={panelCls}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="truncate font-heading text-base font-semibold text-[#174B50]">
-                    <a href={`/projects/${p.id}`} className="underline-offset-4 hover:underline">{p.name}</a>
-                  </h3>
-                  <p className="text-xs text-[#272B2B]/55">
-                    Due {fmtDate(p.due_date)}
-                    {p.budget ? ` · ${money(p.budget)}` : ""}
-                    {ms.length > 0 ? ` · ${done}/${ms.length} milestones` : ""}
-                  </p>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {projects.map((p: Any) => {
+            const ms = milestones.filter((m: Any) => m.project_id === p.id);
+            const done = ms.filter((m: Any) => m.done).length;
+            const pct = ms.length ? Math.round((done / ms.length) * 100) : 0;
+            const quote = Number(p.quote_amount ?? p.budget ?? 0);
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => navigate({ to: "/projects/$id", params: { id: p.id } })}
+                className="n3-light group flex flex-col rounded-xl border border-[#174B50]/15 bg-[#F5F1E8] p-3.5 text-left text-[#272B2B] shadow-[0_14px_30px_-26px_rgba(0,0,0,0.8)] transition duration-200 hover:-translate-y-0.5 hover:border-[#174B50]/35 hover:shadow-[0_18px_34px_-24px_rgba(0,0,0,0.65)]"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 truncate font-heading text-sm font-semibold text-[#174B50]">{p.name}</span>
+                  <StatusBadge status={p.status} />
                 </div>
-                <StatusBadge status={p.status} />
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <select
-                  aria-label={`Status for ${p.name}`}
-                  className={`h-9 rounded-md border px-2 text-xs ${lightInput}`}
-                  value={p.status ?? "active"}
-                  onChange={(e) => saveProject.mutate({ id: p.id, status: e.target.value })}
-                >
-                  <option value="active">Active</option>
-                  <option value="on_hold">On hold</option>
-                  <option value="completed">Completed</option>
-                </select>
-                <input
-                  type="date"
-                  aria-label={`Due date for ${p.name}`}
-                  className={`h-9 rounded-md border px-2 text-xs ${lightInput}`}
-                  value={p.due_date ?? ""}
-                  onChange={(e) => saveProject.mutate({ id: p.id, due_date: e.target.value || null })}
-                />
-                <Button size="sm" variant="outline" className={`h-9 ${lightBtn}`} onClick={() => duplicateProject(p, ms)}>
-                  <Copy className="h-3.5 w-3.5" /> Duplicate
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Delete ${p.name}`}
-                  className="h-9 px-2 text-[#A8413A] hover:bg-[#A8413A]/10 hover:text-[#A8413A]"
-                  onClick={() => { if (confirm(`Delete "${p.name}"? Milestones will go with it.`)) removeProject.mutate(p.id); }}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-              {ms.length > 0 && (
-                <>
-                  <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#174B50]/10">
-                    <div className="h-full rounded-full bg-[#174B50]/70" style={{ width: `${pct}%` }} />
-                  </div>
-                  <p className={`mt-2 ${hintCls}`}>{done}/{ms.length} milestones · {pct}%</p>
-                  <ul className="mt-3 space-y-1">
-                    {ms.map((m) => (
-                      <li key={m.id} className="flex items-center gap-2.5 py-0.5 text-sm">
-                        <Tick label={m.title} checked={!!m.done} onChange={(v) => saveMs.mutate({ id: m.id, done: v })} />
-                        <span className={`min-w-0 flex-1 truncate ${m.done ? "text-[#272B2B]/45 line-through" : "text-[#272B2B]/85"}`}>{m.title}</span>
-                        <span className="shrink-0 text-xs text-[#272B2B]/45">{fmtDate(m.due_date)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              <MilestoneAdder projectId={p.id} position={ms.length} />
-            </section>
-          );
-        })
+                <span className="mt-1 text-[11px] text-[#272B2B]/60">Due {fmtDate(p.due_date)}</span>
+                <div className="mt-2 flex items-baseline justify-between gap-2">
+                  <span className={`font-heading text-base font-bold tabular-nums ${quote ? "text-[#272B2B]" : "text-[#272B2B]/40"}`}>{quote ? money(quote) : "No quote yet"}</span>
+                  {ms.length > 0 && <span className="text-[11px] font-semibold text-[#272B2B]/55">{done}/{ms.length} · {pct}%</span>}
+                </div>
+                <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#174B50]/10">
+                  <div className="h-full rounded-full bg-[#174B50]/70" style={{ width: `${pct}%` }} />
+                </div>
+                <span className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#174B50] group-hover:underline">Open project <ArrowRight className="h-3 w-3" /></span>
+              </button>
+            );
+          })}
+        </div>
       )}
       <section className={panelCls}>
         <div className="mb-3 flex items-center justify-between">
