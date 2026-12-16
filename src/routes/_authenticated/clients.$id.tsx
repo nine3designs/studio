@@ -1,6 +1,24 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Copy, ExternalLink, GitBranch, RefreshCw, Trash2, Upload, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock3,
+  Copy,
+  ExternalLink,
+  FileText,
+  FolderKanban,
+  GitBranch,
+  ListChecks,
+  Plus,
+  Receipt,
+  RefreshCw,
+  Send,
+  Trash2,
+  Upload,
+  Wallet,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,12 +26,12 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { Empty, PageHeader, StatusBadge } from "@/components/common";
+import { Empty, FormDialog, IconStat, PageHeader, StatusBadge } from "@/components/common";
 import { FX_SLOTS, normalizeGraphics } from "@/lib/graphics";
 import { db, logActivity, openFile, retryOnce, uploadFile, useRemove, useRows, useSave } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { studioSetGraphic, studioUploadUrl } from "@/lib/studio.functions";
-import { fmtDate, portalLink, portalLinkFor, randomToken } from "@/lib/format";
+import { effectiveStatus, fmtDate, invoiceTotals, money, nextDocNumber, portalLink, portalLinkFor, randomToken } from "@/lib/format";
 import { useQueryClient } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_authenticated/clients/$id")({
@@ -58,28 +76,556 @@ function VersionButton({ f, clientId }: { f: any; clientId: string }) {
   );
 }
 
+const isQuoteStatus = (s: string) => s.startsWith("quote");
+
+const panelCls = "rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur";
+const rowCls = "flex items-center justify-between gap-3 border-b border-white/[0.07] py-2.5 text-sm last:border-0";
+const hintCls = "text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B7C2C4]";
+
+/** Add one project after another without closing the dialog · Nat asked for multi-add from the client page. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function NewProjectDialog({ client, open, onOpenChange }: { client: any; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const save = useSave("projects", "Project added");
+  const blank = { name: "", status: "active", due_date: "", budget: "" };
+  const [v, setV] = useState(blank);
+  const [added, setAdded] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!v.name.trim()) { toast.error("Give the project a name"); return; }
+    setBusy(true);
+    try {
+      await save.mutateAsync({
+        client_id: client.id,
+        name: v.name.trim(),
+        status: v.status,
+        start_date: new Date().toISOString().slice(0, 10),
+        due_date: v.due_date || null,
+        budget: v.budget ? Number(v.budget) : null,
+      });
+      await logActivity(client.id, `Studio added project: ${v.name.trim()}`);
+      setAdded((a) => [...a, v.name.trim()]);
+      setV(blank);
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <FormDialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) { setV(blank); setAdded([]); } }} title={`Add a project for ${client.name}`}>
+      <form onSubmit={submit} className="space-y-3">
+        <div className="space-y-1.5"><Label>Project name</Label><Input autoFocus value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="e.g. Website redesign" /></div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5"><Label>Due date</Label><Input type="date" value={v.due_date} onChange={(e) => setV({ ...v, due_date: e.target.value })} /></div>
+          <div className="space-y-1.5"><Label>Budget (£)</Label><Input type="number" value={v.budget} onChange={(e) => setV({ ...v, budget: e.target.value })} placeholder="Optional" /></div>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Status</Label>
+          <select className={sel + " w-full"} value={v.status} onChange={(e) => setV({ ...v, status: e.target.value })}>
+            <option value="active">Active</option><option value="on_hold">On hold</option><option value="completed">Completed</option>
+          </select>
+        </div>
+        <Button type="submit" className="w-full" disabled={busy}>{busy ? "Adding…" : "Add project"}</Button>
+        {added.length > 0 && (
+          <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
+            <p className={hintCls}>Added this session</p>
+            <ul className="mt-2 space-y-1 text-sm text-[#F5F1E8]/80">{added.map((n, i) => <li key={`${n}-${i}`}>✓ {n}</li>)}</ul>
+            <p className="mt-2 text-xs text-[#F5F1E8]/50">Enter another name to keep going, or close when you're done.</p>
+          </div>
+        )}
+      </form>
+    </FormDialog>
+  );
+}
+
+/** Inline milestone adder so a new project can be broken down without leaving the page. */
+function MilestoneAdder({ projectId, position }: { projectId: string; position: number }) {
+  const save = useSave("milestones");
+  const [title, setTitle] = useState("");
+  return (
+    <form
+      className="mt-3 flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!title.trim()) return;
+        save.mutate({ project_id: projectId, title: title.trim(), position, done: false });
+        setTitle("");
+      }}
+    >
+      <Input className="h-9 text-sm" placeholder="Add a milestone…" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <Button type="submit" size="sm" variant="outline" className="h-9"><Plus className="h-3.5 w-3.5" /> Add</Button>
+    </form>
+  );
+}
+
 function ClientDetail() {
   const { id } = Route.useParams();
   const client = (useRows("clients", { eq: ["id", id] }).data ?? [])[0];
+  const [tab, setTab] = useState("overview");
   if (!client) return <p className="text-sm text-muted-foreground">Loading…</p>;
+  const label =
+    client.portal_type === "sports"
+      ? "Sports weekly client"
+      : client.portal_type === "pm"
+        ? "Project management client"
+        : "Client";
   return (
     <div>
-      <Link to="/clients" className="text-xs text-muted-foreground hover:text-primary-soft">← All clients</Link>
-      <PageHeader eyebrow={client.portal_type === "sports" ? "Sports weekly client" : "Client"} title={client.name} subtitle={client.company ?? undefined} />
-      <Tabs defaultValue="portal">
+      <Link to="/clients" className="text-xs text-[#F5F1E8]/60 hover:text-[#F5F1E8]">← All clients</Link>
+      <div className="mt-3">
+        <PageHeader
+          eyebrow={label}
+          title={client.name}
+          subtitle={client.company ?? client.email ?? undefined}
+          action={<HubActions client={client} />}
+        />
+      </div>
+      <HubStats client={client} />
+      <Tabs value={tab} onValueChange={setTab} className="mt-8">
         <TabsList className="mb-6 flex-wrap">
-          <TabsTrigger value="portal">Details & portal</TabsTrigger>
-          <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="projects">Projects</TabsTrigger>
+          <TabsTrigger value="invoices">Invoices</TabsTrigger>
+          <TabsTrigger value="documents">Proposals & docs</TabsTrigger>
           <TabsTrigger value="files">Proofs & files</TabsTrigger>
+          <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
           {client.portal_type === "sports" && <TabsTrigger value="sports">Sports</TabsTrigger>}
+          <TabsTrigger value="portal">Details & portal</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
         </TabsList>
-        <TabsContent value="portal"><PortalSettings client={client} /></TabsContent>
-        <TabsContent value="onboarding"><Onboarding clientId={id} /></TabsContent>
+        <TabsContent value="overview"><ClientOverview client={client} onJump={setTab} /></TabsContent>
+        <TabsContent value="projects"><ClientProjects client={client} /></TabsContent>
+        <TabsContent value="invoices"><ClientInvoices client={client} /></TabsContent>
+        <TabsContent value="documents"><ClientDocuments client={client} /></TabsContent>
         <TabsContent value="files"><Files clientId={id} /></TabsContent>
+        <TabsContent value="onboarding"><Onboarding clientId={id} /></TabsContent>
         <TabsContent value="sports"><Sports client={client} /></TabsContent>
+        <TabsContent value="portal"><PortalSettings client={client} /></TabsContent>
         <TabsContent value="activity"><Activity clientId={id} /></TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+/** Creates a draft invoice or quote for this client, correctly numbered, then opens the editor. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function useQuickDoc(client: any) {
+  const all = useRows("invoices", { order: "issue_date" }).data ?? [];
+  const save = useSave("invoices", "Created");
+  const navigate = useNavigate();
+  const create = async (kind: "invoice" | "quote") => {
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      const row = await save.mutateAsync({
+        client_id: client.id,
+        number: nextDocNumber(all, kind),
+        status: kind === "quote" ? "quote_draft" : "draft",
+        issue_date: today,
+        due_date: kind === "quote" ? null : new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10),
+        items: [{ description: "Design services", quantity: 1, rate: 0 }],
+        tax_rate: 0,
+      });
+      navigate({ to: "/invoices/$id", params: { id: row.id } });
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  };
+  return create;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function HubActions({ client }: { client: any }) {
+  const link = portalLinkFor(client);
+  const [projOpen, setProjOpen] = useState(false);
+  const create = useQuickDoc(client);
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" onClick={() => setProjOpen(true)}><Plus className="h-4 w-4" /> Add project</Button>
+      <Button size="sm" variant="outline" onClick={() => create("quote")}><FileText className="h-4 w-4" /> New quote</Button>
+      <Button size="sm" variant="outline" onClick={() => create("invoice")}><Receipt className="h-4 w-4" /> New invoice</Button>
+      <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(link); toast.success("Portal link copied"); }}>
+        <Copy className="h-4 w-4" /> Portal link
+      </Button>
+      <Button variant="outline" size="sm" asChild>
+        <a href={link} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Open portal</a>
+      </Button>
+      <NewProjectDialog client={client} open={projOpen} onOpenChange={setProjOpen} />
+    </div>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function HubStats({ client }: { client: any }) {
+  const invoices = useRows("invoices", { eq: ["client_id", client.id], order: "issue_date" }).data ?? [];
+  const cards = useRows("board_cards", { eq: ["client_id", client.id] }).data ?? [];
+  const time = useRows("time_entries", { eq: ["client_id", client.id] }).data ?? [];
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const live = invoices.filter((i: any) => !isQuoteStatus(effectiveStatus(i)));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const owed = live.filter((i: any) => ["sent", "overdue"].includes(effectiveStatus(i)));
+  const outstanding = owed.reduce(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (s: number, i: any) => s + invoiceTotals(i.items, i.tax_rate).total,
+    0,
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const overdue = owed.filter((i: any) => effectiveStatus(i) === "overdue").length;
+  const year = new Date().getFullYear().toString();
+  const paid = live
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .filter((i: any) => effectiveStatus(i) === "paid" && String(i.issue_date ?? "").startsWith(year))
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .reduce((s: number, i: any) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
+  const month = new Date().toISOString().slice(0, 7);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const hours = time.filter((t: any) => String(t.started_at ?? "").slice(0, 7) === month)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    .reduce((s: number, t: any) => s + Number(t.minutes ?? 0), 0) / 60;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const openTasks = cards.filter((c: any) => c.status !== "done").length;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const doneTasks = cards.filter((c: any) => c.status === "done").length;
+
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <IconStat
+        label="Outstanding"
+        value={money(outstanding)}
+        icon={Receipt}
+        tint="#E8B44A"
+        hint={overdue > 0 ? `${overdue} overdue` : owed.length > 0 ? `${owed.length} awaiting payment` : "All settled"}
+      />
+      <IconStat label={`Paid in ${year}`} value={money(paid)} icon={Wallet} tint="#7FC8A9" hint={`${live.length} invoices raised`} />
+      <IconStat label="Hours this month" value={`${hours.toFixed(1)}h`} icon={Clock3} tint="#9DB4D6" hint={`${time.length} entries logged`} />
+      <IconStat label="Open tasks" value={openTasks} icon={ListChecks} tint="#B7C2C4" hint={`${doneTasks} done`} />
+    </div>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function ClientOverview({ client, onJump }: { client: any; onJump: (tab: string) => void }) {
+  const invoices = useRows("invoices", { eq: ["client_id", client.id], order: "issue_date" }).data ?? [];
+  const proposals = useRows("proposals", { eq: ["client_id", client.id] }).data ?? [];
+  const files = useRows("deliverables", { eq: ["client_id", client.id] }).data ?? [];
+  const onboarding = useRows("onboarding_items", { eq: ["client_id", client.id], order: "position", asc: true }).data ?? [];
+  const projects = useRows("projects", { eq: ["client_id", client.id] }).data ?? [];
+  const activity = useRows("activity_log", { eq: ["client_id", client.id] }).data ?? [];
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const live = invoices.filter((i: any) => !isQuoteStatus(effectiveStatus(i)));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const overdue = live.filter((i: any) => effectiveStatus(i) === "overdue");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const awaiting = live.filter((i: any) => effectiveStatus(i) === "sent");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const awaitingSig = proposals.filter((p: any) => p.status === "sent");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const proofs = files.filter((f: any) => f.kind === "proof" && f.status === "pending");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const onboardLeft = onboarding.filter((o: any) => !o.done).length;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const liveProjects = projects.filter((p: any) => p.status !== "completed");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const total = (rows: any[]) => rows.reduce((s: number, i: any) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
+
+  const attention: { title: string; meta: string; tone: string; tab: string; icon: typeof Receipt }[] = [];
+  if (overdue.length > 0)
+    attention.push({ title: `${overdue.length} invoice${overdue.length === 1 ? "" : "s"} overdue`, meta: `${money(total(overdue))} past the due date`, tone: "#E07A6B", tab: "invoices", icon: AlertTriangle });
+  if (awaiting.length > 0)
+    attention.push({ title: `${awaiting.length} invoice${awaiting.length === 1 ? "" : "s"} awaiting payment`, meta: money(total(awaiting)), tone: "#E8B44A", tab: "invoices", icon: Receipt });
+  if (awaitingSig.length > 0)
+    attention.push({ title: `${awaitingSig.length} document${awaitingSig.length === 1 ? "" : "s"} awaiting signature`, meta: awaitingSig[0]?.title ?? "Sent, not signed yet", tone: "#9DB4D6", tab: "documents", icon: FileText });
+  if (proofs.length > 0)
+    attention.push({ title: `${proofs.length} proof${proofs.length === 1 ? "" : "s"} with the client`, meta: "Waiting on their feedback", tone: "#B7C2C4", tab: "files", icon: Upload });
+  if (onboardLeft > 0)
+    attention.push({ title: `Onboarding ${onboarding.length - onboardLeft}/${onboarding.length} complete`, meta: `${onboardLeft} item${onboardLeft === 1 ? "" : "s"} still to do`, tone: "#7FC8A9", tab: "onboarding", icon: ListChecks });
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+      <section className={panelCls}>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="font-heading text-base font-semibold text-[#F5F1E8]">Needs your attention</h2>
+          <span className={hintCls}>{attention.length} open</span>
+        </div>
+        {attention.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-white/15 p-6 text-center text-sm text-[#F5F1E8]/60">
+            Nothing waiting on you. All clear.
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {attention.map((a) => {
+              const Icon = a.icon;
+              return (
+                <li key={a.title}>
+                  <button
+                    type="button"
+                    onClick={() => onJump(a.tab)}
+                    className="group flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left transition hover:border-white/20 hover:bg-white/[0.08]"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: `${a.tone}22`, color: a.tone }}>
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-[#F5F1E8]">{a.title}</span>
+                      <span className="block truncate text-xs text-[#F5F1E8]/60">{a.meta}</span>
+                    </span>
+                    <span className="text-xs font-semibold text-[#B7C2C4] opacity-0 transition group-hover:opacity-100">Open →</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+      <div className="space-y-6">
+        <section className={panelCls}>
+          <h2 className="mb-4 font-heading text-base font-semibold text-[#F5F1E8]">Live projects</h2>
+          {liveProjects.length === 0 ? (
+            <p className="text-sm text-[#F5F1E8]/60">No active projects.</p>
+          ) : (
+            <ul className="space-y-2">
+              {liveProjects.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-[#F5F1E8]">{p.name}</p>
+                    <p className="text-xs text-[#F5F1E8]/55">Due {fmtDate(p.due_date)}</p>
+                  </div>
+                  <StatusBadge status={p.status} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section className={panelCls}>
+          <h2 className="mb-2 font-heading text-base font-semibold text-[#F5F1E8]">Latest activity</h2>
+          {activity.length === 0 ? (
+            <p className="text-sm text-[#F5F1E8]/60">No activity yet.</p>
+          ) : (
+            <ul>
+              {activity.slice(0, 6).map((a) => (
+                <li key={a.id} className={rowCls}>
+                  <span className="min-w-0 flex-1 truncate text-[#F5F1E8]/80">
+                    <span className="capitalize text-[#F5F1E8]/50">{a.actor}:</span> {a.message}
+                  </span>
+                  <span className="shrink-0 text-xs text-[#F5F1E8]/45">{fmtDate(a.created_at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function ClientProjects({ client }: { client: any }) {
+  const projects = useRows("projects", { eq: ["client_id", client.id] }).data ?? [];
+  const milestones = useRows("milestones").data ?? [];
+  const cards = useRows("board_cards", { eq: ["client_id", client.id] }).data ?? [];
+  const saveMs = useSave("milestones");
+  const navigate = useNavigate();
+  const [addOpen, setAddOpen] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const openCards = cards.filter((c: any) => c.status !== "done");
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-[#F5F1E8]/60">{projects.length} project{projects.length === 1 ? "" : "s"} · {cards.length} task cards</p>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={() => setAddOpen(true)}><Plus className="h-4 w-4" /> Add project</Button>
+          <Button size="sm" variant="outline" onClick={() => navigate({ to: "/projects" })}>
+            <FolderKanban className="h-4 w-4" /> Open projects
+          </Button>
+        </div>
+      </div>
+      <NewProjectDialog client={client} open={addOpen} onOpenChange={setAddOpen} />
+      {projects.length === 0 ? (
+        <Empty>No projects yet · create one from the Projects page.</Empty>
+      ) : (
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        projects.map((p: any) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const ms = milestones.filter((m: any) => m.project_id === p.id).sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const done = ms.filter((m: any) => m.done).length;
+          const pct = ms.length ? Math.round((done / ms.length) * 100) : 0;
+          return (
+            <section key={p.id} className={panelCls}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-heading text-base font-semibold text-[#F5F1E8]">{p.name}</h3>
+                  <p className="text-xs text-[#F5F1E8]/55">
+                    Due {fmtDate(p.due_date)}
+                    {p.budget ? ` · ${money(p.budget)}` : ""}
+                  </p>
+                </div>
+                <StatusBadge status={p.status} />
+              </div>
+              {ms.length > 0 && (
+                <>
+                  <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full rounded-full bg-[#B7C2C4]" style={{ width: `${pct}%` }} />
+                  </div>
+                  <p className={`mt-2 ${hintCls}`}>{done}/{ms.length} milestones · {pct}%</p>
+                  <ul className="mt-3 space-y-1">
+                    {ms.map((m) => (
+                      <li key={m.id} className="flex items-center gap-2.5 text-sm">
+                        <input type="checkbox" className="accent-primary" checked={!!m.done} onChange={(e) => saveMs.mutate({ id: m.id, done: e.target.checked })} />
+                        <span className={m.done ? "text-[#F5F1E8]/45 line-through" : "text-[#F5F1E8]/85"}>{m.title}</span>
+                        <span className="ml-auto text-xs text-[#F5F1E8]/45">{fmtDate(m.due_date)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <MilestoneAdder projectId={p.id} position={ms.length} />
+            </section>
+          );
+        })
+      )}
+      <section className={panelCls}>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-heading text-base font-semibold text-[#F5F1E8]">Open tasks</h2>
+          <span className={hintCls}>{openCards.length} to do</span>
+        </div>
+        {openCards.length === 0 ? (
+          <p className="text-sm text-[#F5F1E8]/60">Nothing open on the board.</p>
+        ) : (
+          <ul>
+            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+            {openCards.slice(0, 10).map((c: any) => (
+              <li key={c.id} className={rowCls}>
+                <span className="min-w-0 flex-1 truncate text-[#F5F1E8]/85">
+                  {c.important && <span className="mr-1.5 text-[#E07A6B]">●</span>}
+                  {c.title}
+                </span>
+                <span className="shrink-0 text-xs text-[#F5F1E8]/45">{c.due_date ? fmtDate(c.due_date) : c.status}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function ClientInvoices({ client }: { client: any }) {
+  const all = useRows("invoices", { order: "issue_date" }).data ?? [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = all.filter((r: any) => r.client_id === client.id);
+  const save = useSave("invoices", "Saved");
+  const create = useQuickDoc(client);
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const live = rows.filter((r: any) => !isQuoteStatus(effectiveStatus(r)));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const billed = live.reduce((s: number, i: any) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const paid = live.filter((i: any) => effectiveStatus(i) === "paid").reduce((s: number, i: any) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
+  const outstanding = billed - paid;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs text-[#F5F1E8]/75">Billed {money(billed)}</span>
+          <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs text-[#F5F1E8]/75">Paid {money(paid)}</span>
+          <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs text-[#F5F1E8]/75">Outstanding {money(outstanding)}</span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={() => create("quote")}><FileText className="h-4 w-4" /> New quote</Button>
+          <Button size="sm" onClick={() => create("invoice")}><Plus className="h-4 w-4" /> New invoice</Button>
+        </div>
+      </div>
+      {rows.length === 0 ? (
+        <Empty>No invoices or quotes for this client yet · use the buttons above to start one.</Empty>
+      ) : (
+        <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.05]">
+          <table className="w-full text-sm">
+            <thead className="text-left text-[11px] uppercase tracking-[0.14em] text-[#B7C2C4]">
+              <tr><th className="p-3">Number</th><th className="p-3">Issued</th><th className="p-3">Due</th><th className="p-3 text-right">Total</th><th className="p-3">Status</th><th className="p-3"></th></tr>
+            </thead>
+            <tbody>
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              {rows.map((i: any) => (
+                <tr key={i.id} className="border-t border-white/[0.07]">
+                  <td className="p-3">
+                    <Link to="/invoices/$id" params={{ id: i.id }} className="font-medium text-[#F5F1E8] underline-offset-4 hover:underline">{i.number}</Link>
+                  </td>
+                  <td className="p-3 text-[#F5F1E8]/70">{fmtDate(i.issue_date)}</td>
+                  <td className="p-3 text-[#F5F1E8]/70">{fmtDate(i.due_date)}</td>
+                  <td className="p-3 text-right tabular-nums text-[#F5F1E8]">{money(invoiceTotals(i.items, i.tax_rate).total)}</td>
+                  <td className="p-3"><StatusBadge status={effectiveStatus(i)} /></td>
+                  <td className="p-3 text-right">
+                    {effectiveStatus(i) !== "paid" && effectiveStatus(i) !== "draft" && (
+                      <Button size="sm" variant="ghost" className="h-8 text-[11px] text-[#F5F1E8]/70 hover:text-[#F5F1E8]" onClick={() => save.mutate({ id: i.id, status: "paid", paid_at: new Date().toISOString().slice(0, 10) })}>
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Mark paid
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function ClientDocuments({ client }: { client: any }) {
+  const rows = useRows("proposals", { eq: ["client_id", client.id] }).data ?? [];
+  const save = useSave("proposals", "Saved");
+  const navigate = useNavigate();
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-[#F5F1E8]/60">{rows.length} document{rows.length === 1 ? "" : "s"} sent to this client</p>
+        <Button size="sm" variant="outline" onClick={() => navigate({ to: "/proposals" })}>
+          <FileText className="h-4 w-4" /> Open proposals
+        </Button>
+      </div>
+      {rows.length === 0 ? (
+        <Empty>Nothing sent yet · proposals and contracts appear here once created.</Empty>
+      ) : (
+        <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.05]">
+          <table className="w-full text-sm">
+            <thead className="text-left text-[11px] uppercase tracking-[0.14em] text-[#B7C2C4]">
+              <tr><th className="p-3">Document</th><th className="p-3">Type</th><th className="p-3 text-right">Value</th><th className="p-3">Status</th><th className="p-3">Sent</th><th className="p-3"></th></tr>
+            </thead>
+            <tbody>
+              {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+              {rows.map((r: any) => (
+                <tr key={r.id} className="border-t border-white/[0.07]">
+                  <td className="p-3">
+                    <p className="font-medium text-[#F5F1E8]">{r.title}</p>
+                    {r.status === "accepted" && <p className="text-xs text-[#F5F1E8]/55">Signed by {r.accepted_name} · {fmtDate(r.accepted_at)}</p>}
+                  </td>
+                  <td className="p-3 capitalize text-[#F5F1E8]/70">{r.kind}</td>
+                  <td className="p-3 text-right tabular-nums text-[#F5F1E8]">{money(invoiceTotals(r.items).total)}</td>
+                  <td className="p-3"><StatusBadge status={r.status} /></td>
+                  <td className="p-3 text-[#F5F1E8]/70">{fmtDate(r.created_at)}</td>
+                  <td className="p-3 text-right">
+                    {r.status === "draft" && (
+                      <Button size="sm" variant="ghost" className="h-8 text-[11px] text-[#F5F1E8]/70 hover:text-[#F5F1E8]" onClick={() => save.mutate({ id: r.id, status: "sent" })}>
+                        <Send className="h-3.5 w-3.5" /> Send
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
@@ -111,7 +657,10 @@ function PortalSettings({ client }: { client: any }) {
         <div className="flex items-center justify-between"><Label>Portal enabled</Label><Switch checked={v.portal_enabled} onCheckedChange={(c) => set("portal_enabled", c)} /></div>
         <div className="space-y-1.5"><Label>Layout</Label>
           <select className={sel + " w-full"} value={v.portal_type} onChange={(e) => set("portal_type", e.target.value)}>
-            <option value="standard">Standard client</option><option value="sports">Weekly sports graphics</option>
+            <option value="standard">Standard client</option>
+            <option value="pm">Project management (tasks &amp; sign-off)</option>
+            <option value="sports">Weekly sports graphics</option>
+            {!["standard", "pm", "sports"].includes(v.portal_type) && <option value={v.portal_type}>{v.portal_type} (legacy)</option>}
           </select>
         </div>
         <div className="space-y-1.5"><Label>Access method</Label>

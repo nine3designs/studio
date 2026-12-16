@@ -4,7 +4,7 @@ import { FileSignature, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Empty, PageHeader, StatCard, StatusBadge } from "@/components/common";
 import { useRows, useSave } from "@/lib/db";
-import { effectiveStatus, fmtDate, invoiceTotals, money } from "@/lib/format";
+import { effectiveStatus, fmtDate, invoiceTotals, money, nextDocNumber } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/invoices/")({
   head: () => ({ meta: [{ title: "Invoices · Nine3 Studio" }] }),
@@ -21,10 +21,11 @@ function Invoices() {
   const sum = (pred: (s: string) => boolean) => invoices.filter((i) => !isQuote(effectiveStatus(i)) && pred(effectiveStatus(i))).reduce((s, i) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
 
   async function create(kind: "invoice" | "quote") {
-    const y = new Date().getFullYear();
-    const n = kind === "quote" ? `N3-Q-${y}-${String(invoices.length + 1).padStart(3, "0")}` : `N3-${y}-${String(invoices.length + 1).padStart(3, "0")}`;
+    // Number from what already exists, not the row count · row counts re-used numbers after deletions.
+    const n = nextDocNumber(invoices, kind);
+    const today = new Date().toISOString().slice(0, 10);
     const due = kind === "quote" ? null : new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
-    const row = await save.mutateAsync({ number: n, status: kind === "quote" ? "quote_draft" : "draft", due_date: due, items: [{ description: "Design services", quantity: 1, rate: 0 }] });
+    const row = await save.mutateAsync({ number: n, status: kind === "quote" ? "quote_draft" : "draft", issue_date: today, due_date: due, items: [{ description: "Design services", quantity: 1, rate: 0 }] });
     navigate({ to: "/invoices/$id", params: { id: row.id } });
   }
 

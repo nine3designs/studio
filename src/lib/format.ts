@@ -33,6 +33,19 @@ export function fmtDate(d: string | null | undefined) {
   });
 }
 
+/** Next free document number for the current year, based on what already exists. */
+export function nextDocNumber(rows: { number?: string | null }[], kind: "invoice" | "quote" = "invoice") {
+  const year = new Date().getFullYear();
+  const prefix = kind === "quote" ? `N3-Q-${year}-` : `N3-${year}-`;
+  const highest = rows
+    .map((r) => String(r.number ?? ""))
+    .filter((n) => n.startsWith(prefix))
+    .map((n) => Number(n.slice(prefix.length)))
+    .filter((n) => Number.isFinite(n))
+    .reduce((a, b) => Math.max(a, b), 0);
+  return `${prefix}${String(highest + 1).padStart(3, "0")}`;
+}
+
 export function randomToken() {
   const b = new Uint8Array(24);
   crypto.getRandomValues(b);
