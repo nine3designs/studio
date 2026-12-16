@@ -47,7 +47,7 @@ export const sendClientUpdateEmail = createServerFn({ method: "POST" })
     if (!data.clientId) throw new Error("Pick a client first.");
     const { data: client } = await supabaseAdmin
       .from("clients")
-      .select("id, name, email, portal_token, portal_prefs")
+      .select("id, name, email, portal_token, portal_slug, portal_prefs")
       .eq("id", data.clientId)
       .maybeSingle();
     if (!client) throw new Error("That client could not be found.");
@@ -57,7 +57,8 @@ export const sendClientUpdateEmail = createServerFn({ method: "POST" })
 
     const key = process.env["RESEND_API_KEY"];
     const from = process.env["RESEND_FROM"] || "Nine3 Designs <hello@nine3designs.co.uk>";
-    const portalUrl = c.portal_token ? `${PORTAL_BASE}/portal/${c.portal_token}` : `${PORTAL_BASE}/portal`;
+    const slug = (c as Any).portal_slug || (c as Any).portal_prefs?.slug || null;
+    const portalUrl = slug ? `${PORTAL_BASE}/portal/${slug}` : c.portal_token ? `${PORTAL_BASE}/portal/${c.portal_token}` : `${PORTAL_BASE}/portal`;
 
     if (!key) return { ok: false, configured: false, email, reason: "Email sending is not switched on yet (no email service key)." };
 

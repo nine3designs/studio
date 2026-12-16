@@ -57,9 +57,28 @@ export function portalLink(token: string) {
   return `${origin}/portal/${token}`;
 }
 
-export function portalLinkFor(client: { portal_token?: string | null; portal_prefs?: { slug?: string } | null; company?: string | null; name?: string | null }) {
-  const slug = client.portal_prefs?.slug;
-  if (slug) return `/portal/${slug}`;
+/** Readable slug for a portal link: `redefine-hq-katie` rather than 48 random hex chars. */
+export function slugifyPortal(value: string | null | undefined) {
+  return String(value ?? "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+}
+
+/**
+ * The link we show the studio: the readable slug when the client has one,
+ * otherwise the secure random token (`portal_slug` is editable per client).
+ */
+export function portalLinkFor(client: {
+  portal_slug?: string | null;
+  portal_token?: string | null;
+  portal_prefs?: { slug?: string } | null;
+  company?: string | null;
+  name?: string | null;
+}) {
+  const slug = client.portal_slug || client.portal_prefs?.slug;
+  if (slug) return portalLink(slug);
   return portalLink(client.portal_token ?? "");
 }
 

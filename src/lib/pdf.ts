@@ -126,8 +126,10 @@ function canvasToPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: 
   const a4 = PAGE_H / PAGE_W;
 
   // Slight overflow (a few extra cm of content) looks far better shrunk onto
-  // one page than pushed onto a near-empty second sheet.
-  if (aspect <= a4 * 1.16) {
+  // one page than pushed onto a near-empty second sheet. 1.3 keeps proposals
+  // whole (a 30% over-height sheet still reads fine when scaled to A4) while
+  // genuinely long contracts still paginate.
+  if (aspect <= a4 * 1.3) {
     const drawW = aspect <= a4 ? PAGE_W : PAGE_H / aspect;
     const drawH = aspect <= a4 ? aspect * PAGE_W : PAGE_H;
     pdf.addImage(

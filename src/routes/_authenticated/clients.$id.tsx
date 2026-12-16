@@ -34,7 +34,7 @@ import { db, logActivity, openFile, retryOnce, uploadFile, useRemove, useRows, u
 import { supabase } from "@/integrations/supabase/client";
 import { studioSetGraphic, studioUploadUrl } from "@/lib/studio.functions";
 import { sendClientUpdateEmail } from "@/lib/notify.functions";
-import { effectiveStatus, fmtDate, invoiceTotals, money, nextDocNumber, portalLink, portalLinkFor, randomToken } from "@/lib/format";
+import { effectiveStatus, fmtDate, invoiceTotals, money, nextDocNumber, portalLink, portalLinkFor, randomToken, slugifyPortal } from "@/lib/format";
 import { useQueryClient } from "@tanstack/react-query";
 
 export const Route = createFileRoute("/_authenticated/clients/$id")({
@@ -927,6 +927,23 @@ function PortalSettings({ client }: { client: any }) {
   useEffect(() => setV(client), [client]);
   const link = v.access_method === "link" ? portalLinkFor(v) : `${typeof window !== "undefined" ? window.location.origin : ""}/portal`;
   const set = (k: string, val: unknown) => setV({ ...v, [k]: val });
+  const [slugDraft, setSlugDraft] = useState<string>(client.portal_slug ?? "");
+  useEffect(() => setSlugDraft(client.portal_slug ?? ""), [client.id, client.portal_slug]);
+
+  // Readable portal link: /portal/redefine-hq-katie instead of a random token.
+  async function saveSlug() {
+    const next = slugifyPortal(slugDraft);
+    if (next.length < 3) {
+      toast.error("Use at least 3 letters or numbers");
+      return;
+    }
+    setSlugDraft(next);
+    try {
+      await save.mutateAsync({ id: v.id, portal_slug: next });
+    } catch {
+      toast.error("That link is already used by another client");
+    }
+  }
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -969,6 +986,30 @@ function PortalSettings({ client }: { client: any }) {
             <Button variant="outline" size="icon" onClick={() => { navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy className="h-4 w-4" /></Button>
             {v.access_method === "link" && <Button variant="outline" size="icon" asChild><a href={link} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /></a></Button>}
           </div>
+          {v.access_method === "link" && (
+            <div className="mt-2 space-y-1.5 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+              <Label htmlFor="portal-slug">Readable link</Label>
+              <div className="flex items-center gap-1.5">
+                <span className="shrink-0 text-[11px] text-muted-foreground">/portal/</span>
+                <Input
+                  id="portal-slug"
+                  value={slugDraft}
+                  onChange={(e) => setSlugDraft(e.target.value)}
+                  placeholder="redefine-hq-katie"
+                  className="h-9 text-xs"
+                />
+                <Button size="sm" className="h-9" disabled={save.isPending} onClick={saveSlug}><Check className="h-4 w-4" /> Save</Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Lowercase letters, numbers and dashes · e.g. redefine-hq-katie. Anyone with the link can open the portal, so keep it memorable but not too guessable.
+              </p>
+              {v.portal_slug && (
+                <Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" onClick={() => { save.mutate({ id: v.id, portal_slug: null }); setSlugDraft(""); }}>
+                  <RefreshCw className="h-3.5 w-3.5" /> Use random link instead
+                </Button>
+              )}
+            </div>
+          )}
           {v.access_method === "link" && (
             <Button variant="ghost" size="sm" onClick={() => { if (confirm("Regenerate link? The old link will stop working.")) save.mutate({ id: v.id, portal_token: randomToken() }); }}>
               <RefreshCw className="h-4 w-4" /> Regenerate link
