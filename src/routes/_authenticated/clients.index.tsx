@@ -17,7 +17,7 @@ const clientFields = [
   { name: "company", label: "Company / club" },
   { name: "email", label: "Email", type: "email" as const },
   { name: "phone", label: "Phone" },
-  { name: "portal_type", label: "Portal layout", type: "select" as const, required: true, options: [{ value: "standard", label: "Standard client" }, { value: "sports", label: "Weekly sports graphics" }] },
+  { name: "portal_type", label: "Portal layout", type: "select" as const, required: true, options: [{ value: "standard", label: "Standard client" }, { value: "pm", label: "Project management" }, { value: "sports", label: "Weekly sports graphics" }] },
   { name: "access_method", label: "Portal access", type: "select" as const, required: true, options: [{ value: "link", label: "Secure unique link" }, { value: "email", label: "Email sign-in" }] },
 ];
 
