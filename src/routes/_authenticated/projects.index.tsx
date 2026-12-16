@@ -197,36 +197,36 @@ function ProjectCard({
     <div
       onDragOver={(e) => { e.preventDefault(); onDragEnter(); }}
       onDrop={(e) => { e.preventDefault(); onDrop(); }}
-      className={`group relative flex flex-col rounded-xl border bg-card px-3.5 py-3 transition-colors ${isOver ? "border-primary/60 bg-primary/5" : ""} ${isDragging ? "opacity-45" : ""}`}
+      className={`group relative flex flex-col rounded-2xl border border-[#174B50]/15 bg-[#E9F1F2] px-4 py-3.5 shadow-[0_10px_26px_rgba(0,0,0,0.16)] transition-transform hover:-translate-y-0.5 ${isOver ? "ring-2 ring-[#174B50]/40" : ""} ${isDragging ? "opacity-45" : ""}`}
     >
-      <Link to="/projects/$id" params={{ id: p.id }} aria-label={`Open ${p.name}`} className="absolute inset-0 z-0" />
-      <h3 className="relative z-10 truncate text-sm font-semibold text-primary-deep">{p.name}</h3>
-      <dl className="relative z-10 mt-1.5 space-y-0.5 text-xs leading-5">
+      <Link to="/projects/$id" params={{ id: p.id }} aria-label={`Open ${p.name}`} className="absolute inset-0 z-0 rounded-2xl" />
+      <h3 className="relative z-10 truncate text-lg font-semibold leading-tight text-[#174B50]">{p.name}</h3>
+      <dl className="relative z-10 mt-2 space-y-1 text-sm leading-6">
         <div className="flex items-center justify-between gap-2">
-          <dt className="text-muted-foreground">Client</dt>
-          <dd className="min-w-0 truncate font-medium text-foreground">{p.clients?.name ?? "Internal"}</dd>
+          <dt className="text-[#272B2B]/55">Client</dt>
+          <dd className="min-w-0 truncate font-semibold text-[#272B2B]">{p.clients?.name ?? "Internal"}</dd>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <dt className="text-muted-foreground">Status</dt>
-          <dd className="font-medium capitalize text-foreground">{String(p.status ?? "active").replace("_", " ")}</dd>
+          <dt className="text-[#272B2B]/55">Status</dt>
+          <dd className="font-semibold capitalize text-[#272B2B]">{String(p.status ?? "active").replace("_", " ")}</dd>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <dt className="text-muted-foreground">Due</dt>
-          <dd className="font-medium text-foreground">{p.due_date ? fmtDate(p.due_date) : "—"}</dd>
+          <dt className="text-[#272B2B]/55">Due</dt>
+          <dd className="font-semibold text-[#272B2B]">{p.due_date ? fmtDate(p.due_date) : "—"}</dd>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <dt className="text-muted-foreground">Price</dt>
-          <dd className={`font-heading text-[13px] font-bold tabular-nums ${price ? "text-primary-deep" : "text-muted-foreground"}`}>{price ? money(price) : "No quote yet"}</dd>
+          <dt className="text-[#272B2B]/55">Price</dt>
+          <dd className={`font-heading text-base font-bold tabular-nums ${price ? "text-[#174B50]" : "text-[#272B2B]/45"}`}>{price ? money(price) : "No quote yet"}</dd>
         </div>
       </dl>
-      <div className="relative z-10 mt-2 flex items-center gap-1 border-t border-white/[0.07] pt-1.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
-        <button type="button" title="Drag to reorder" draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; onDragStart(); }} onDragEnd={onDragEnd} className="hidden cursor-grab hover:text-primary md:block"><GripVertical className="h-4 w-4" /></button>
-        <button type="button" title="Move up" onClick={onMoveUp} className="hover:text-primary md:hidden"><ChevronUp className="h-4 w-4" /></button>
-        <button type="button" title="Move down" onClick={onMoveDown} className="hover:text-primary md:hidden"><ChevronDown className="h-4 w-4" /></button>
-        <span className="ml-auto text-[11px] font-medium">{msCount ? `${msCount} milestone${msCount === 1 ? "" : "s"}` : ""}</span>
-        <button type="button" title="Duplicate project" onClick={onDuplicate} className="hover:text-primary"><Copy className="h-3.5 w-3.5" /></button>
-        <button type="button" title="Edit project" onClick={onEdit} className="hover:text-primary"><Pencil className="h-3.5 w-3.5" /></button>
-        <button type="button" title="Delete project" onClick={onDelete} className="hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+      <div className="relative z-10 mt-2.5 flex items-center gap-1 border-t border-[#174B50]/12 pt-2 text-[#272B2B]/45 opacity-0 transition-opacity group-hover:opacity-100">
+        <button type="button" title="Drag to reorder" draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; onDragStart(); }} onDragEnd={onDragEnd} className="hidden cursor-grab hover:text-[#174B50] md:block"><GripVertical className="h-4 w-4" /></button>
+        <button type="button" title="Move up" onClick={onMoveUp} className="hover:text-[#174B50] md:hidden"><ChevronUp className="h-4 w-4" /></button>
+        <button type="button" title="Move down" onClick={onMoveDown} className="hover:text-[#174B50] md:hidden"><ChevronDown className="h-4 w-4" /></button>
+        <span className="ml-auto text-[11px] font-semibold">{msCount ? `${msCount} milestone${msCount === 1 ? "" : "s"}` : ""}</span>
+        <button type="button" title="Duplicate project" onClick={onDuplicate} className="hover:text-[#174B50]"><Copy className="h-4 w-4" /></button>
+        <button type="button" title="Edit project" onClick={onEdit} className="hover:text-[#174B50]"><Pencil className="h-4 w-4" /></button>
+        <button type="button" title="Delete project" onClick={onDelete} className="hover:text-[#A8413A]"><Trash2 className="h-4 w-4" /></button>
       </div>
     </div>
   );
