@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 
 export function PageHeader({ eyebrow, title, subtitle, action }: { eyebrow?: string; title: string; subtitle?: string; action?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div>
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-3 sm:mb-8 sm:gap-4">
+      <div className="min-w-0">
         {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
         <h1 className="font-heading text-3xl font-bold tracking-tight text-[#F5F1E8] md:text-4xl">{title}</h1>
         <div className="dash-underline mt-2" />

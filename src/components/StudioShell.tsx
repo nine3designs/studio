@@ -172,7 +172,7 @@ export function StudioShell({ children }: { children: ReactNode }) {
         <div className="px-3 pb-3"><NavLinks /></div>
         <div className="px-3 pb-3"><StudioBell /></div>
       </aside>
-      <main className="studio-main flex-1 px-4 pb-28 pt-4 md:px-10 md:py-8">
+      <main className="studio-main min-w-0 flex-1 overflow-x-hidden px-4 pb-28 pt-4 md:px-10 md:py-8">
         {children}
         <footer className="mt-10 border-t pt-6 text-center text-xs text-muted-foreground md:mt-16">
           Nine3 Studio · crafted by <a href="https://nine3designs.co.uk" target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">Nine3 Designs</a> · Your Vision. Our Design.

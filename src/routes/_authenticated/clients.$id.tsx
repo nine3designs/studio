@@ -183,7 +183,7 @@ function ClientDetail() {
         ? "Project management client"
         : "Client";
   return (
-    <div>
+    <div className="min-w-0">
       <Link to="/clients" className="text-xs text-[#F5F1E8]/60 hover:text-[#F5F1E8]">← All clients</Link>
       <div className="mt-3">
         <PageHeader
@@ -194,16 +194,16 @@ function ClientDetail() {
         />
       </div>
       <HubStats client={client} />
-      <Tabs value={tab} onValueChange={setTab} className="mt-8">
-        <TabsList className="mb-6 flex w-full justify-start gap-1 overflow-x-auto rounded-xl p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <Tabs value={tab} onValueChange={setTab} className="mt-6 min-w-0">
+        <TabsList className="mb-5 flex w-full max-w-full snap-x justify-start gap-1 overflow-x-auto scroll-smooth rounded-xl p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mb-6">
           <TabsTrigger className="shrink-0 whitespace-nowrap" value="overview">Overview</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap" value="projects">Projects</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap" value="invoices">Invoices</TabsTrigger>
-          <TabsTrigger className="shrink-0 whitespace-nowrap" value="documents">Proposals & docs</TabsTrigger>
-          <TabsTrigger className="shrink-0 whitespace-nowrap" value="files">Proofs & files</TabsTrigger>
+          <TabsTrigger className="shrink-0 snap-start whitespace-nowrap" value="documents">Docs</TabsTrigger>
+          <TabsTrigger className="shrink-0 snap-start whitespace-nowrap" value="files">Files</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap" value="onboarding">Onboarding</TabsTrigger>
           {client.portal_type === "sports" && <TabsTrigger className="shrink-0 whitespace-nowrap" value="sports">Sports</TabsTrigger>}
-          <TabsTrigger className="shrink-0 whitespace-nowrap" value="portal">Details & portal</TabsTrigger>
+          <TabsTrigger className="shrink-0 snap-start whitespace-nowrap" value="portal">Portal</TabsTrigger>
           <TabsTrigger className="shrink-0 whitespace-nowrap" value="activity">Activity</TabsTrigger>
         </TabsList>
         <TabsContent value="overview"><ClientOverview client={client} onJump={setTab} /></TabsContent>
@@ -418,7 +418,7 @@ function ClientOverview({ client, onJump }: { client: any; onJump: (tab: string)
                 <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#174B50]/15 bg-[#174B50]/[0.04] px-4 py-3">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-[#174B50]">{p.name}</p>
-                    <p className="text-xs text-[#272B2B]/55">Due {fmtDate(p.due_date)}</p>
+                    <p className="text-xs text-[#272B2B]/55">{p.due_date ? `Due ${fmtDate(p.due_date)}` : "No due date set"}</p>
                   </div>
                   <StatusBadge status={p.status} />
                 </li>
