@@ -201,7 +201,7 @@ function ProjectCard({
     >
       <Link to="/projects/$id" params={{ id: p.id }} aria-label={`Open ${p.name}`} className="absolute inset-0 z-0" />
       <h3 className="relative z-10 truncate text-sm font-semibold text-primary-deep">{p.name}</h3>
-      <dl className="relative z-10 mt-1.5 space-y-0.5 text-[11px] leading-5">
+      <dl className="relative z-10 mt-1.5 space-y-0.5 text-xs leading-5">
         <div className="flex items-center justify-between gap-2">
           <dt className="text-muted-foreground">Client</dt>
           <dd className="min-w-0 truncate font-medium text-foreground">{p.clients?.name ?? "Internal"}</dd>
@@ -216,7 +216,7 @@ function ProjectCard({
         </div>
         <div className="flex items-center justify-between gap-2">
           <dt className="text-muted-foreground">Price</dt>
-          <dd className={`font-heading text-xs font-bold tabular-nums ${price ? "text-primary-deep" : "text-muted-foreground"}`}>{price ? money(price) : "No quote yet"}</dd>
+          <dd className={`font-heading text-[13px] font-bold tabular-nums ${price ? "text-primary-deep" : "text-muted-foreground"}`}>{price ? money(price) : "No quote yet"}</dd>
         </div>
       </dl>
       <div className="relative z-10 mt-2 flex items-center gap-1 border-t border-white/[0.07] pt-1.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
