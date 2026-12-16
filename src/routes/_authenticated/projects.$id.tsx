@@ -28,9 +28,9 @@ const quoteOptions = ["draft", "sent", "accepted", "declined"].map((s) => ({ val
 function ProjectPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
-  const rows = useRows("projects", { eq: ["id", id], select: "*, clients(*)" }).data ?? [];
+  const projQ = useRows("projects", { eq: ["id", id], select: "*, clients(*)" });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const p: any = rows[0];
+  const p: any = (projQ.data ?? [])[0];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const tasks: any[] = useRows("tasks", { eq: ["project_id", id], order: "created_at", asc: true }).data ?? [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -53,14 +53,32 @@ function ProjectPage() {
   const [taskPriority, setTaskPriority] = useState("normal");
   const [newMilestone, setNewMilestone] = useState("");
   const [milestoneDue, setMilestoneDue] = useState("");
+  const [customDesc, setCustomDesc] = useState("");
+  const [customAmount, setCustomAmount] = useState("");
 
-  if (!p) return <p className="text-sm text-[#F5F1E8]/60">Loading project…</p>;
+  if (!p) {
+    return (
+      <div className={glass}>
+        <p className="text-sm font-semibold text-[#F5F1E8]">{projQ.isLoading ? "Loading project…" : "Couldn't open this project"}</p>
+        {!projQ.isLoading && (
+          <>
+            <p className="mt-1 text-xs text-[#F5F1E8]/60">{projQ.error ? String((projQ.error as Error).message) : "It may have been deleted."}</p>
+            <a href="/projects" className="mt-3 inline-flex text-xs font-semibold text-[#F5F1E8]/70 hover:text-[#F5F1E8]">← Back to projects</a>
+          </>
+        )}
+      </div>
+    );
+  }
 
   const client = p.clients ?? null;
   const quoteTotal = Number(p.quote_amount ?? p.budget ?? 0);
   const deposit = Number(p.deposit_amount ?? 0);
   const depositIn = !!p.deposit_paid_on;
   const balance = Math.max(quoteTotal - deposit, 0);
+  const isDiscovery = (p.kind ?? "project") === "discovery";
+  const fullPrice = Number(p.full_project_price ?? 0);
+  const credit = Number(p.discovery_credit ?? quoteTotal);
+  const balanceToInvoice = Math.max(fullPrice - credit, 0);
   const invoiced = invoices.reduce((s, i) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
   const paid = invoices.filter((i) => i.status === "paid").reduce((s, i) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
   const outstanding = invoiced - paid;
@@ -71,6 +89,7 @@ function ProjectPage() {
 
   const fields = [
     { name: "name", label: "Project name", required: true },
+    { name: "kind", label: "Type", type: "select" as const, options: [{ value: "project", label: "Project" }, { value: "discovery", label: "Discovery (priced, then full project follows)" }] },
     { name: "status", label: "Status", type: "select" as const, required: true, options: statusOptions },
     { name: "start_date", label: "Start date", type: "date" as const },
     { name: "due_date", label: "Due date", type: "date" as const },
@@ -79,6 +98,8 @@ function ProjectPage() {
     { name: "quote_amount", label: "Quote amount (£)", type: "number" as const },
     { name: "quote_status", label: "Quote status", type: "select" as const, options: quoteOptions },
     { name: "quote_sent_on", label: "Quote sent on", type: "date" as const },
+    { name: "full_project_price", label: "Full project price after discovery (£)", type: "number" as const },
+    { name: "discovery_credit", label: "Discovery fee credited (£)", type: "number" as const },
     { name: "deposit_amount", label: "Deposit required (£)", type: "number" as const },
     { name: "pricing_notes", label: "Pricing notes", type: "textarea" as const },
   ];
@@ -109,14 +130,25 @@ function ProjectPage() {
     setMilestoneDue("");
   }
 
-  async function raiseInvoice(kind: "deposit" | "balance") {
+  async function raiseInvoice(kind: "deposit" | "balance" | "discovery" | "full" | "custom", custom?: { amount: number; description: string }) {
     if (!p.client_id) {
       toast.error("Link a client to this project before raising an invoice");
       return;
     }
-    const amount = kind === "deposit" ? (deposit || Math.round(quoteTotal / 2)) : Math.max(quoteTotal - (deposit || 0), 0);
-    if (amount <= 0) {
-      toast.error("Add a quote amount first");
+    const spec = {
+      deposit: { amount: deposit || Math.round(quoteTotal / 2), label: "Deposit", note: "Deposit to confirm the booking." },
+      balance: {
+        amount: isDiscovery ? balanceToInvoice : Math.max(quoteTotal - (deposit || 0), 0),
+        label: isDiscovery ? "Balance after discovery credit" : "Balance",
+        note: isDiscovery ? "Full project fee less the discovery fee already paid." : "Balance due on completion.",
+      },
+      discovery: { amount: quoteTotal, label: "Discovery fee", note: "Discovery fee, deductible from the final project fee." },
+      full: { amount: fullPrice, label: "Project fee", note: "Full project fee." },
+      custom: { amount: custom?.amount ?? 0, label: custom?.description || "Additional work", note: null as string | null },
+    }[kind];
+    const amount = spec.amount;
+    if (!amount || amount <= 0) {
+      toast.error("Add the amount first");
       return;
     }
     const number = nextDocNumber(allInvoices);
@@ -129,10 +161,10 @@ function ProjectPage() {
       client_id: p.client_id,
       project_id: p.id,
       tax_rate: 0,
-      items: [{ description: `${p.name} · ${kind === "deposit" ? "Deposit" : "Balance"}`, quantity: 1, rate: amount }],
-      notes: kind === "deposit" ? "Deposit to confirm the booking." : "Balance due on completion.",
+      items: [{ description: `${p.name} · ${spec.label}`, quantity: 1, rate: amount }],
+      notes: spec.note,
     });
-    toast.success(kind === "deposit" ? "Deposit invoice drafted" : "Balance invoice drafted");
+    toast.success("Draft invoice created");
     navigate({ to: "/invoices/$id", params: { id: row.id } });
   }
 
@@ -153,6 +185,7 @@ function ProjectPage() {
             <div className="dash-underline mt-2" />
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <StatusBadge status={p.status} />
+              <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#F5F1E8]/70">{isDiscovery ? "Discovery" : "Project"}</span>
               <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#F5F1E8]/70">Start {fmtDate(p.start_date)}</span>
               <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#F5F1E8]/70">Due {fmtDate(p.due_date)}</span>
               {client && (
@@ -164,7 +197,7 @@ function ProjectPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setEditing(true)}><Pencil className="h-4 w-4" /> Edit & quote</Button>
-            <Button onClick={() => raiseInvoice("deposit")}><Receipt className="h-4 w-4" /> Deposit invoice</Button>
+            <Button onClick={() => raiseInvoice(isDiscovery ? "discovery" : "deposit")}><Receipt className="h-4 w-4" /> {isDiscovery ? "Discovery invoice" : "Deposit invoice"}</Button>
           </div>
         </div>
       </div>
@@ -290,9 +323,19 @@ function ProjectPage() {
               <Link to="/payments" className="text-[11px] font-semibold text-[#F5F1E8]/60 hover:text-[#F5F1E8]">Finance →</Link>
             </div>
             <div className="mt-3">
-              <div className={rowLine}><span className={muted}>Project total</span><span className="font-semibold tabular-nums text-[#F5F1E8]">{money(quoteTotal)}</span></div>
-              <div className={rowLine}><span className={muted}>Deposit required</span><span className="font-semibold tabular-nums text-[#F5F1E8]">{money(deposit)}</span></div>
-              <div className={rowLine}><span className={muted}>Balance on completion</span><span className="font-semibold tabular-nums text-[#F5F1E8]">{money(balance)}</span></div>
+              <div className={rowLine}><span className={muted}>{isDiscovery ? "Discovery fee" : "Project total"}</span><span className="font-semibold tabular-nums text-[#F5F1E8]">{money(quoteTotal)}</span></div>
+              {isDiscovery ? (
+                <>
+                  <div className={rowLine}><span className={muted}>Full project price</span><span className="font-semibold tabular-nums text-[#F5F1E8]">{fullPrice ? money(fullPrice) : "—"}</span></div>
+                  <div className={rowLine}><span className={muted}>Discovery fee credited</span><span className="tabular-nums text-[#F5F1E8]">{money(credit)}</span></div>
+                  <div className={rowLine}><span className={muted}>Balance to invoice</span><span className="font-semibold tabular-nums" style={{ color: balanceToInvoice > 0 ? AMBER : "#F5F1E8" }}>{money(balanceToInvoice)}</span></div>
+                </>
+              ) : (
+                <>
+                  <div className={rowLine}><span className={muted}>Deposit required</span><span className="font-semibold tabular-nums text-[#F5F1E8]">{money(deposit)}</span></div>
+                  <div className={rowLine}><span className={muted}>Balance on completion</span><span className="font-semibold tabular-nums text-[#F5F1E8]">{money(balance)}</span></div>
+                </>
+              )}
             </div>
             <button
               type="button"
@@ -308,8 +351,18 @@ function ProjectPage() {
               <span className="text-[11px]">{depositIn ? fmtDate(p.deposit_paid_on) : ""}</span>
             </button>
             <div className="mt-4 grid gap-2">
-              <Button size="sm" variant="outline" className="h-9 justify-start" onClick={() => raiseInvoice("deposit")}><Receipt className="h-4 w-4" /> Raise deposit invoice</Button>
-              <Button size="sm" variant="outline" className="h-9 justify-start" onClick={() => raiseInvoice("balance")}><Receipt className="h-4 w-4" /> Raise balance invoice</Button>
+              {isDiscovery ? (
+                <>
+                  <Button size="sm" variant="outline" className="h-9 justify-start" onClick={() => raiseInvoice("discovery")}><Receipt className="h-4 w-4" /> Discovery invoice · {money(quoteTotal)}</Button>
+                  <Button size="sm" variant="outline" className="h-9 justify-start" onClick={() => raiseInvoice("full")} disabled={!fullPrice}><Receipt className="h-4 w-4" /> Full project invoice{fullPrice ? ` · ${money(fullPrice)}` : ""}</Button>
+                  <Button size="sm" variant="outline" className="h-9 justify-start" onClick={() => raiseInvoice("balance")} disabled={!balanceToInvoice}><Receipt className="h-4 w-4" /> Balance invoice{balanceToInvoice ? ` · ${money(balanceToInvoice)}` : ""}</Button>
+                </>
+              ) : (
+                <>
+                  <Button size="sm" variant="outline" className="h-9 justify-start" onClick={() => raiseInvoice("deposit")}><Receipt className="h-4 w-4" /> Raise deposit invoice</Button>
+                  <Button size="sm" variant="outline" className="h-9 justify-start" onClick={() => raiseInvoice("balance")}><Receipt className="h-4 w-4" /> Raise balance invoice</Button>
+                </>
+              )}
             </div>
           </section>
 
@@ -340,6 +393,20 @@ function ProjectPage() {
                 ))
               )}
             </ul>
+            <form
+              className="mt-3 space-y-2 rounded-xl border border-white/[0.07] bg-white/[0.03] p-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                raiseInvoice("custom", { amount: Number(customAmount), description: customDesc.trim() });
+              }}
+            >
+              <p className={label}>Extra invoice</p>
+              <div className="flex gap-2">
+                <Input value={customDesc} onChange={(e) => setCustomDesc(e.target.value)} placeholder="e.g. extra pages, print" className="h-9" />
+                <Input value={customAmount} onChange={(e) => setCustomAmount(e.target.value)} type="number" step="0.01" placeholder="£" className="h-9 w-20" />
+              </div>
+              <Button size="sm" variant="outline" type="submit" className="h-9 w-full justify-start"><Plus className="h-4 w-4" /> Add invoice</Button>
+            </form>
           </section>
 
           <section className={glass}>

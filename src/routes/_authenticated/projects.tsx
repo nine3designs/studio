@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useState } from "react";
-import { Copy, LayoutTemplate, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Copy, GripVertical, LayoutTemplate, Pencil, Plus, Trash2 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -15,7 +16,8 @@ export const Route = createFileRoute("/_authenticated/projects")({
 });
 
 function Projects() {
-  const projects = useRows("projects", { select: "*, clients(name), milestones(*)" }).data ?? [];
+  const qc = useQueryClient();
+  const projects = useRows("projects", { select: "*, clients(name), milestones(*)", order: "position", asc: true }).data ?? [];
   const clients = useRows("clients", { order: "name", asc: true }).data ?? [];
   const templates = useRows("templates", { eq: ["kind", "project"], order: "name", asc: true }).data ?? [];
   const save = useSave("projects", "Project saved");
@@ -26,6 +28,9 @@ function Projects() {
   const [editing, setEditing] = useState<any | null>(null);
   const [fromTpl, setFromTpl] = useState<{ name: string; client_id: string; due_date: string; template_id: string } | null>(null);
   const [filter, setFilter] = useState("active");
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const [orderIds, setOrderIds] = useState<string[] | null>(null);
 
   const fields = [
     { name: "name", label: "Project name", required: true },
@@ -36,14 +41,43 @@ function Projects() {
     { name: "due_date", label: "Due date", type: "date" as const },
     { name: "budget", label: "Budget (£)", type: "number" as const },
   ];
-  const shown = projects.filter((p) => filter === "all" || p.status === filter);
+  // Order is a saved `position` per project: drag a card (or use the arrows on
+  // touch) and every position is rewritten so the order sticks across reloads.
+  const sorted = [...projects].sort((a: Any, b: Any) => Number(a.position ?? 0) - Number(b.position ?? 0));
+  const ordered = orderIds
+    ? (orderIds.map((id) => sorted.find((p: Any) => p.id === id)).filter(Boolean) as Any[])
+    : sorted;
+  const shown = ordered.filter((p: Any) => filter === "all" || p.status === filter);
+
+  async function persistOrder(list: Any[]) {
+    setOrderIds(list.map((p: Any) => p.id));
+    await Promise.all(list.map((p: Any, i: number) => db.from("projects").update({ position: i }).eq("id", p.id)));
+    qc.invalidateQueries({ queryKey: ["projects"] });
+  }
+
+  function moveProject(from: number, to: number) {
+    const list = [...ordered];
+    if (to < 0 || to >= list.length || from === to) return;
+    const [moved] = list.splice(from, 1);
+    list.splice(to, 0, moved);
+    persistOrder(list);
+  }
+
+  function dropOn(targetId: string) {
+    const from = dragId ? ordered.findIndex((p: Any) => p.id === dragId) : -1;
+    const to = ordered.findIndex((p: Any) => p.id === targetId);
+    setDragId(null);
+    setOverId(null);
+    if (from < 0 || to < 0 || from === to) return;
+    moveProject(from, to);
+  }
 
   async function createFromTemplate(v: typeof fromTpl) {
     if (!v?.template_id || !v.name) return;
     const t = templates.find((x) => x.id === v.template_id);
     if (!t) return;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const proj = await save.mutateAsync({ name: v.name, client_id: v.client_id || null, description: t.description ?? null, status: "active", due_date: v.due_date || null });
+    const proj = await save.mutateAsync({ name: v.name, client_id: v.client_id || null, description: t.description ?? null, status: "active", due_date: v.due_date || null, position: projects.length });
     const items = (t.items ?? []) as string[];
     await Promise.all(items.map((title, i) => saveMilestone.mutateAsync({ project_id: proj.id, title, position: i })));
     if (proj.client_id) await logActivity(proj.client_id, `Project created from template: ${v.name}`);
@@ -60,7 +94,7 @@ function Projects() {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   async function duplicate(p: any) {
-    const proj = await save.mutateAsync({ name: `${p.name} (copy)`, client_id: p.client_id, description: p.description, status: "active", start_date: null, due_date: null, budget: p.budget });
+    const proj = await save.mutateAsync({ name: `${p.name} (copy)`, client_id: p.client_id, description: p.description, status: "active", start_date: null, due_date: null, budget: p.budget, position: projects.length });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const ms = [...(p.milestones ?? [])].sort((a: any, b: any) => a.position - b.position);
     await Promise.all(ms.map((m: any, i: number) => saveMilestone.mutateAsync({ project_id: proj.id, title: m.title, due_date: m.due_date, position: i })));
@@ -83,6 +117,7 @@ function Projects() {
       <FormDialog title={editing?.id ? "Edit project" : "New project"} open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         {editing && <QuickForm fields={fields} initial={editing} onSubmit={async (v) => {
           const { clients: _c, milestones: _m, ...row } = v;
+          if (!(row as Any).id) (row as Any).position = projects.length;
           await save.mutateAsync(row); await maybeWelcome((row as Any).client_id ?? null); setEditing(null);
         }} />}
       </FormDialog>
@@ -105,7 +140,23 @@ function Projects() {
       </FormDialog>
       {shown.length === 0 ? <Empty>No projects here.</Empty> : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {shown.map((p) => <ProjectCard key={p.id} p={p} onEdit={() => setEditing(p)} onDelete={() => confirm("Delete project?") && remove.mutate(p.id)} onDuplicate={() => duplicate(p)} />)}
+          {shown.map((p, i) => (
+            <ProjectCard
+              key={p.id}
+              p={p}
+              isDragging={dragId === p.id}
+              isOver={overId === p.id && dragId !== p.id}
+              onDragStart={() => setDragId(p.id)}
+              onDragEnter={() => setOverId(p.id)}
+              onDragEnd={() => { setDragId(null); setOverId(null); }}
+              onDrop={() => dropOn(p.id)}
+              onMoveUp={() => moveProject(ordered.findIndex((x: Any) => x.id === p.id), ordered.findIndex((x: Any) => x.id === p.id) - 1)}
+              onMoveDown={() => moveProject(ordered.findIndex((x: Any) => x.id === p.id), ordered.findIndex((x: Any) => x.id === p.id) + 1)}
+              onEdit={() => setEditing(p)}
+              onDelete={() => confirm("Delete project?") && remove.mutate(p.id)}
+              onDuplicate={() => duplicate(p)}
+            />
+          ))}
         </div>
       )}
     </div>
@@ -113,7 +164,33 @@ function Projects() {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function ProjectCard({ p, onEdit, onDelete, onDuplicate }: { p: any; onEdit: () => void; onDelete: () => void; onDuplicate: () => void }) {
+function ProjectCard({
+  p,
+  isDragging,
+  isOver,
+  onDragStart,
+  onDragEnter,
+  onDragEnd,
+  onDrop,
+  onMoveUp,
+  onMoveDown,
+  onEdit,
+  onDelete,
+  onDuplicate,
+}: {
+  p: any;
+  isDragging: boolean;
+  isOver: boolean;
+  onDragStart: () => void;
+  onDragEnter: () => void;
+  onDragEnd: () => void;
+  onDrop: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onDuplicate: () => void;
+}) {
   const saveM = useSave("milestones");
   const removeM = useRemove("milestones");
   const [title, setTitle] = useState("");
@@ -123,17 +200,37 @@ function ProjectCard({ p, onEdit, onDelete, onDuplicate }: { p: any; onEdit: () 
   const pct = ms.length ? Math.round((ms.filter((m) => m.done).length / ms.length) * 100) : 0;
 
   return (
-    <div className="rounded-md border bg-card p-5">
+    <div
+      onDragOver={(e) => { e.preventDefault(); onDragEnter(); }}
+      onDrop={(e) => { e.preventDefault(); onDrop(); }}
+      className={`rounded-md border bg-card p-5 transition-colors ${isOver ? "border-primary/60 bg-primary/5" : ""} ${isDragging ? "opacity-45" : ""}`}
+    >
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="flex min-w-0 items-start gap-2">
+          <span className="mt-1 flex flex-col items-center gap-0.5">
+            <button
+              type="button"
+              title="Drag to reorder"
+              draggable
+              onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; onDragStart(); }}
+              onDragEnd={onDragEnd}
+              className="hidden cursor-grab text-muted-foreground hover:text-primary md:block"
+            >
+              <GripVertical className="h-4 w-4" />
+            </button>
+            <button type="button" title="Move up" onClick={onMoveUp} className="text-muted-foreground hover:text-primary md:hidden"><ChevronUp className="h-4 w-4" /></button>
+            <button type="button" title="Move down" onClick={onMoveDown} className="text-muted-foreground hover:text-primary md:hidden"><ChevronDown className="h-4 w-4" /></button>
+          </span>
+          <div className="min-w-0">
           <p className="eyebrow">{p.clients?.name ?? "Internal"}</p>
           <h3 className="mt-1 text-lg font-medium text-primary-deep">
-            <Link to="/projects/$id" params={{ id: p.id }} className="underline-offset-4 hover:underline">{p.name}</Link>
+            <a href={`/projects/${p.id}`} className="underline-offset-4 hover:underline">{p.name}</a>
           </h3>
           <p className="text-xs text-muted-foreground">Due {fmtDate(p.due_date)}{p.budget ? ` · ${money(p.budget)}` : ""}</p>
+          </div>
         </div>
         <div className="flex items-center gap-2"><StatusBadge status={p.status} />
-          <Link to="/projects/$id" params={{ id: p.id }} className="rounded-full border border-white/12 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground hover:text-primary">Open</Link>
+          <a href={`/projects/${p.id}`} className="rounded-full border border-white/12 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground hover:text-primary">Open</a>
           <button title="Duplicate project" onClick={onDuplicate} className="text-muted-foreground hover:text-primary"><Copy className="h-4 w-4" /></button>
           <button onClick={onEdit} className="text-muted-foreground hover:text-primary"><Pencil className="h-4 w-4" /></button>
           <button onClick={onDelete} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
