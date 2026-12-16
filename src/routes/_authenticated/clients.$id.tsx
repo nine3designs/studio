@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock3,
   Copy,
   ExternalLink,
@@ -83,8 +84,8 @@ function VersionButton({ f, clientId }: { f: any; clientId: string }) {
 const isQuoteStatus = (s: string) => s.startsWith("quote");
 
 // Hub panels are cream cards with dark text · easier on the eyes than the dark glass panels.
-const panelCls = "n3-light rounded-2xl border border-[#174B50]/15 bg-[#F5F1E8] p-4 text-[#272B2B] shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] sm:p-5";
-const softCardCls = "n3-light rounded-2xl border border-[#174B50]/15 bg-[#DEE9E9] p-4 text-[#272B2B] shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] sm:p-5";
+const panelCls = "n3-light min-w-0 overflow-hidden rounded-2xl border border-[#174B50]/15 bg-[#F5F1E8] p-4 text-[#272B2B] shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] sm:p-5";
+const softCardCls = "n3-light min-w-0 overflow-hidden rounded-2xl border border-[#174B50]/15 bg-[#DEE9E9] p-4 text-[#272B2B] shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] sm:p-5";
 const rowCls = "flex items-center justify-between gap-3 border-b border-[#174B50]/10 py-2.5 text-sm last:border-0";
 const hintCls = "text-[11px] font-semibold uppercase tracking-[0.18em] text-[#174B50]/60";
 const lightBtn = "border-[#174B50]/25 bg-transparent text-[#174B50] hover:bg-[#174B50]/10 hover:text-[#174B50]";
@@ -277,8 +278,8 @@ function HubCard({ label, value, hint, icon: Icon, tone = "#174B50", soft = fals
         </span>
         <p className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-[#174B50]/60">{label}</p>
       </div>
-      <p className="mt-3 font-heading text-2xl font-bold tabular-nums tracking-tight text-[#272B2B] sm:text-3xl">{value}</p>
-      {hint && <p className="mt-1 text-[11px] text-[#272B2B]/60">{hint}</p>}
+      <p className="mt-2 font-heading text-xl font-bold tabular-nums tracking-tight text-[#272B2B] sm:mt-3 sm:text-3xl">{value}</p>
+      {hint && <p className="mt-0.5 hidden text-[11px] text-[#272B2B]/60 sm:mt-1 sm:block">{hint}</p>}
     </div>
   );
 }
@@ -332,8 +333,30 @@ function HubStats({ client }: { client: any }) {
   );
 }
 
+/** Collapsible panel so a client hub is not one long wall on a phone. */
+function Fold({ title, count, children, collapseOnPhone = false }: { title: string; count?: number; children: React.ReactNode; collapseOnPhone?: boolean }) {
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (collapseOnPhone && typeof window !== "undefined" && window.innerWidth < 768) setOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <section className={panelCls}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
+        <h2 className="flex min-w-0 items-center gap-2 font-heading text-base font-semibold text-[#174B50]">
+          <span className="truncate">{title}</span>
+          {typeof count === "number" && <span className="shrink-0 rounded-full bg-[#174B50]/10 px-2 py-0.5 text-[11px] font-semibold text-[#174B50]/70">{count}</span>}
+        </h2>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-[#174B50]/50 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <div className="mt-3">{children}</div>}
+    </section>
+  );
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function ClientOverview({ client, onJump }: { client: any; onJump: (tab: string) => void }) {
+  const [allProjects, setAllProjects] = useState(false);
   const invoices = useRows("invoices", { eq: ["client_id", client.id], order: "issue_date" }).data ?? [];
   const proposals = useRows("proposals", { eq: ["client_id", client.id] }).data ?? [];
   const files = useRows("deliverables", { eq: ["client_id", client.id] }).data ?? [];
@@ -371,7 +394,7 @@ function ClientOverview({ client, onJump }: { client: any; onJump: (tab: string)
     attention.push({ title: `Onboarding ${onboarding.length - onboardLeft}/${onboarding.length} complete`, meta: `${onboardLeft} item${onboardLeft === 1 ? "" : "s"} still to do`, tone: "#2E6B52", tab: "onboarding", icon: ListChecks });
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr] sm:gap-6">
+    <div className="grid min-w-0 gap-3.5 sm:gap-6 lg:grid-cols-[1.15fr_0.85fr]">
       <section className={panelCls}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-heading text-base font-semibold text-[#174B50]">Needs your attention</h2>
@@ -390,9 +413,9 @@ function ClientOverview({ client, onJump }: { client: any; onJump: (tab: string)
                   <button
                     type="button"
                     onClick={() => onJump(a.tab)}
-                    className="group flex w-full items-center gap-3 rounded-xl border border-[#174B50]/15 bg-[#174B50]/[0.04] px-4 py-3 text-left transition hover:border-[#174B50]/30 hover:bg-[#174B50]/[0.08]"
+                    className="group flex w-full items-center gap-3 rounded-xl border border-[#174B50]/15 bg-[#174B50]/[0.04] px-3.5 py-2.5 text-left transition hover:border-[#174B50]/30 hover:bg-[#174B50]/[0.08]"
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: `${a.tone}22`, color: a.tone }}>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: `${a.tone}22`, color: a.tone }}>
                       <Icon className="h-4 w-4" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -407,27 +430,32 @@ function ClientOverview({ client, onJump }: { client: any; onJump: (tab: string)
           </ul>
         )}
       </section>
-      <div className="space-y-6">
-        <section className={panelCls}>
-          <h2 className="mb-4 font-heading text-base font-semibold text-[#174B50]">Live projects</h2>
+      <div className="min-w-0 space-y-3.5 sm:space-y-6">
+        <Fold title="Live projects" count={liveProjects.length}>
           {liveProjects.length === 0 ? (
             <p className="text-sm text-[#272B2B]/60">No active projects.</p>
           ) : (
-            <ul className="space-y-2">
-              {liveProjects.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#174B50]/15 bg-[#174B50]/[0.04] px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-[#174B50]">{p.name}</p>
-                    <p className="text-xs text-[#272B2B]/55">{p.due_date ? `Due ${fmtDate(p.due_date)}` : "No due date set"}</p>
-                  </div>
-                  <StatusBadge status={p.status} />
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="space-y-2">
+                {(allProjects ? liveProjects : liveProjects.slice(0, 3)).map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#174B50]/15 bg-[#174B50]/[0.04] px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-[#174B50]">{p.name}</p>
+                      <p className="text-xs text-[#272B2B]/55">{p.due_date ? `Due ${fmtDate(p.due_date)}` : "No due date set"}</p>
+                    </div>
+                    <StatusBadge status={p.status} />
+                  </li>
+                ))}
+              </ul>
+              {liveProjects.length > 3 && (
+                <button type="button" onClick={() => setAllProjects(!allProjects)} className="mt-2.5 text-xs font-semibold text-[#174B50]/70 hover:text-[#174B50]">
+                  {allProjects ? "Show fewer" : `Show all ${liveProjects.length}`}
+                </button>
+              )}
+            </>
           )}
-        </section>
-        <section className={panelCls}>
-          <h2 className="mb-2 font-heading text-base font-semibold text-[#174B50]">Latest activity</h2>
+        </Fold>
+        <Fold title="Latest activity" count={activity.length} collapseOnPhone>
           {activity.length === 0 ? (
             <p className="text-sm text-[#272B2B]/60">No activity yet.</p>
           ) : (
@@ -442,7 +470,7 @@ function ClientOverview({ client, onJump }: { client: any; onJump: (tab: string)
               ))}
             </ul>
           )}
-        </section>
+        </Fold>
       </div>
     </div>
   );
