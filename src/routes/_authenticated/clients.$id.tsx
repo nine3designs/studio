@@ -1217,6 +1217,7 @@ const DEFAULT_GRAPHICS = FX_SLOTS;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function Sports({ client }: { client: any }) {
+  const qc = useQueryClient();
   const save = useSave("clients", "Saved");
   const fixtures = useRows("sports_fixtures", { eq: ["client_id", client.id], order: "match_date", asc: true }).data ?? [];
   const saveFx = useSave("sports_fixtures");
