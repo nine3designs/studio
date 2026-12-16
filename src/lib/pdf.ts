@@ -165,7 +165,6 @@ function buildPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: str
   };
   const search = Math.round(slicePx * 0.07);
   let y = 0;
-  let page = 0;
   while (y < canvas.height) {
     let h = Math.min(slicePx, canvas.height - y);
     // pull the page break back to the nearest blank line so no text is cut in half
@@ -186,7 +185,7 @@ function buildPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: str
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, slice.width, h);
     ctx.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
-    if (page > 0) pdf.addPage();
+    if (y > 0) pdf.addPage();
     pdf.addImage(slice.toDataURL("image/jpeg", 0.94), "JPEG", 0, 0, PAGE_W, h * mmPerPx);
     y += h;
   }
