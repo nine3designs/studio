@@ -102,7 +102,7 @@ export const getPortal = createServerFn({ method: "POST" })
     const skip = Promise.resolve({ data: [] as Any[] });
     const [onb, projects, files, invoices, proposals, fixtures, tasks, activity, board, time] = await Promise.all([
       isStandard ? admin.from("onboarding_items").select("*").eq("client_id", cid).order("position") : skip,
-      isStandard ? admin.from("projects").select("id, name, description, status, due_date, kind, quote_amount, quote_status, quote_sent_on, deposit_amount, deposit_paid_on, full_project_price, discovery_credit, pricing_notes, milestones(id, title, due_date, done, position)").eq("client_id", cid).order("created_at", { ascending: false }) : skip,
+      isStandard ? admin.from("projects").select("id, name, description, status, due_date, kind, quote_amount, quote_status, quote_sent_on, deposit_amount, deposit_paid_on, full_project_price, discovery_credit, pricing_notes, hourly_rate, milestones(id, title, due_date, done, position)").eq("client_id", cid).order("created_at", { ascending: false }) : skip,
       isPm ? skip : admin.from("deliverables").select("*").eq("client_id", cid).order("created_at", { ascending: false }),
       isSports ? skip : admin.from("invoices").select("id, number, issue_date, due_date, status, items, tax_rate, paid_at, project_id").eq("client_id", cid).neq("status", "draft").order("issue_date", { ascending: false }),
       isStandard ? admin.from("proposals").select("id, kind, title, body, items, status, accepted_name, accepted_at, accepted_signature, created_at").eq("client_id", cid).neq("status", "draft").order("created_at", { ascending: false }) : skip,

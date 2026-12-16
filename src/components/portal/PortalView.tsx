@@ -262,7 +262,7 @@ const quoteOf = (pr: Any, invoices: Any[]) => {
   const own = num(pr.quote_amount);
   const inv = invoices.filter((i) => i.project_id === pr.id && isQuote(i));
   const invTotal = inv.reduce((s, i) => s + invoiceTotals((i.items ?? []) as LineItem[], i.tax_rate).total, 0);
-  return { amount: own ?? (inv.length ? invTotal : null), invoices: inv };
+  return { amount: own ?? (inv.length ? invTotal : null), invoices: inv, rate: num(pr.hourly_rate) };
 };
 
 
@@ -411,7 +411,7 @@ function Overview({
                             <Progress value={pct} className="h-1" />
                             <span className="w-9 shrink-0 text-[11px] text-muted-foreground">{pct}%</span>
                           </div>
-                          <p className="mt-1 truncate text-[11px] text-muted-foreground">{q.amount !== null ? money(q.amount) : "Quote on request"}</p>
+                          <p className="mt-1 truncate text-[11px] text-muted-foreground">{q.amount !== null ? money(q.amount) : q.rate ? `£${q.rate}/hr` : "Quote on request"}</p>
                         </div>
                         <StageChip stage={stage} />
                       </button>
@@ -607,7 +607,7 @@ function ProjectDetail({ project: pr, invoices, allInvoices, onBack }: { project
         {pr.description && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{pr.description}</p>}
 
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="portal-stat"><p>Quoted amount</p><p>{q.amount !== null ? money(q.amount) : "On request"}</p></div>
+          <div className="portal-stat"><p>Quoted amount</p><p>{q.amount !== null ? money(q.amount) : q.rate ? `£${q.rate}/hr` : "On request"}</p></div>
           <div className="portal-stat"><p>Deposit{pr.deposit_paid_on ? " · paid" : ""}</p><p>{deposit !== null ? money(deposit) : "—"}</p></div>
           <div className="portal-stat"><p>Balance</p><p>{balance !== null ? money(balance) : "—"}</p></div>
         </div>
@@ -683,7 +683,7 @@ function ProjectDetail({ project: pr, invoices, allInvoices, onBack }: { project
 function QuotesPanel({ projects, invoices, onOpen }: { projects: Any[]; invoices: Any[]; onOpen: (id: string) => void }) {
   const quoted = projects.filter((pr: Any) => {
     const q = quoteOf(pr, invoices);
-    return q.amount !== null || q.invoices.length > 0;
+    return q.amount !== null || q.invoices.length > 0 || (q.rate ?? 0) > 0;
   });
   const quoteInvoices = invoices.filter(isQuote);
   return (
@@ -710,7 +710,7 @@ function QuotesPanel({ projects, invoices, onOpen }: { projects: Any[]; invoices
                         {deposit !== null ? ` · ${money(deposit)} deposit` : ""}
                       </p>
                     </div>
-                    <span className="text-lg font-semibold text-[#F5F1E8]" style={{ fontFamily: "'Jost', sans-serif" }}>{q.amount !== null ? money(q.amount) : "On request"}</span>
+                    <span className="text-lg font-semibold text-[#F5F1E8]" style={{ fontFamily: "'Jost', sans-serif" }}>{q.amount !== null ? money(q.amount) : q.rate ? `£${q.rate}/hr` : "On request"}</span>
                   </div>
                   {pr.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{pr.description}</p>}
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -822,7 +822,7 @@ function ProjectTile({ pr, invoices, onOpen }: { pr: Any; invoices: Any[]; onOpe
         <Progress value={pct} className="h-1.5" />
         <span className="w-9 shrink-0 text-[11px] text-muted-foreground">{pct}%</span>
       </div>
-      <p className="mt-2 text-sm font-semibold text-[#F5F1E8]" style={{ fontFamily: "'Jost', sans-serif" }}>{q.amount !== null ? money(q.amount) : "Quote on request"}</p>
+      <p className="mt-2 text-sm font-semibold text-[#F5F1E8]" style={{ fontFamily: "'Jost', sans-serif" }}>{q.amount !== null ? money(q.amount) : q.rate ? `£${q.rate}/hr` : "Quote on request"}</p>
       <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">
         {next
           ? `Next: ${next.title}${next.due_date ? ` · ${fmtDate(next.due_date)}` : ""}`
