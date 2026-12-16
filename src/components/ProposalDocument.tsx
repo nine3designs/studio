@@ -29,7 +29,7 @@ export function ProposalDocument({ meta, body, ref }: { meta: DocMeta; body: str
   return (
     <div
       ref={ref}
-      className="print-area doc-sheet proposal-doc relative mx-auto w-full max-w-[820px] overflow-hidden bg-white px-9 py-7 shadow-sm md:px-11"
+      className={`print-area doc-sheet proposal-doc relative mx-auto w-full max-w-[820px] overflow-hidden bg-white px-9 py-7 shadow-sm md:px-11 ${meta.kind === "contract" ? "contract-doc" : ""}`}
       style={{ color: INK, fontFamily: "'Montserrat', sans-serif", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
     >
       {/* header */}

@@ -315,6 +315,19 @@ html, body { overflow-x: clip; }
 .doc-field { display: flex; align-items: baseline; gap: 0.75rem; margin: 0.45rem 0; }
 .doc-field .doc-blank { flex: 1; min-width: 8rem; border-bottom: 1px solid rgba(41,42,44,0.45); min-height: 1.4rem; }
 .doc-field .doc-sign { flex: 1; border-bottom: 1px solid rgba(41,42,44,0.45); min-height: 2.2rem; display: inline-block; }
+
+/* Contracts are legal documents: bigger type and roomier rhythm so a short
+   agreement flows across two A4 pages at full size instead of being squeezed
+   onto one sheet. Proposals keep the tighter spacing above. */
+.doc-sheet.contract-doc { padding-top: 2.6rem; padding-bottom: 2.4rem; }
+.doc-sheet.contract-doc .doc-body { font-size: 0.97rem; line-height: 1.75; }
+.doc-sheet.contract-doc .doc-h2 { font-size: 1.14rem; margin: 1.5rem 0 0.5rem; }
+.doc-sheet.contract-doc .doc-h3 { font-size: 1.07rem; margin: 1.35rem 0 0.45rem; }
+.doc-sheet.contract-doc .doc-p { margin: 0.55rem 0; }
+.doc-sheet.contract-doc .doc-ticks { margin: 0.6rem 0; }
+.doc-sheet.contract-doc .doc-ticks li { margin: 0.5rem 0; gap: 0.7rem; }
+.doc-sheet.contract-doc .doc-list li { margin: 0.35rem 0; }
+.doc-sheet.contract-doc .doc-rule { margin: 1.5rem 0; }
 @media print {
   .doc-sheet { border: none !important; box-shadow: none !important; }
   .doc-tick, .doc-sheet header { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
