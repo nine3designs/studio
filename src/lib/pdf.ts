@@ -125,11 +125,10 @@ function canvasToPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: 
   const aspect = canvas.height / canvas.width;
   const a4 = PAGE_H / PAGE_W;
 
-  // Slight overflow (a few extra cm of content) looks far better shrunk onto
-  // one page than pushed onto a near-empty second sheet. 1.3 keeps proposals
-  // whole (a 30% over-height sheet still reads fine when scaled to A4) while
-  // genuinely long contracts still paginate.
-  if (aspect <= a4 * 1.3) {
+  // Only a whisker of overflow gets nudged onto a single sheet. Anything
+  // longer paginates at full size, so contracts land on two properly spaced
+  // A4 pages instead of being shrunk to fit one.
+  if (aspect <= a4 * 1.06) {
     const drawW = aspect <= a4 ? PAGE_W : PAGE_H / aspect;
     const drawH = aspect <= a4 ? aspect * PAGE_W : PAGE_H;
     pdf.addImage(
@@ -147,10 +146,39 @@ function canvasToPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: 
 
   const mmPerPx = PAGE_W / canvas.width;
   const slicePx = Math.max(1, Math.floor(PAGE_H / mmPerPx));
+  const srcCtx = canvas.getContext("2d");
+  // true when a pixel row is (almost) entirely white, i.e. a gap between lines
+  const isGap = (row: number) => {
+    if (!srcCtx) return false;
+    try {
+      const data = srcCtx.getImageData(0, row, canvas.width, 1).data;
+      let inked = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] < 246 || data[i + 1] < 246 || data[i + 2] < 246) {
+          inked += 1;
+          if (inked > 2) return false;
+        }
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const search = Math.round(slicePx * 0.07);
   let y = 0;
   let page = 0;
   while (y < canvas.height) {
-    const h = Math.min(slicePx, canvas.height - y);
+    let h = Math.min(slicePx, canvas.height - y);
+    // pull the page break back to the nearest blank line so no text is cut in half
+    if (canvas.height - y > slicePx) {
+      for (let d = 0; d <= search; d += 1) {
+        const cut = y + slicePx - d;
+        if (cut - y > slicePx * 0.6 && isGap(cut)) {
+          h = cut - y;
+          break;
+        }
+      }
+    }
     const slice = document.createElement("canvas");
     slice.width = canvas.width;
     slice.height = h;
