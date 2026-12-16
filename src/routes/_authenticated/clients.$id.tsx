@@ -82,8 +82,8 @@ function VersionButton({ f, clientId }: { f: any; clientId: string }) {
 const isQuoteStatus = (s: string) => s.startsWith("quote");
 
 // Hub panels are cream cards with dark text · easier on the eyes than the dark glass panels.
-const panelCls = "rounded-2xl border border-[#174B50]/15 bg-[#F5F1E8] p-4 text-[#272B2B] shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] sm:p-5";
-const softCardCls = "rounded-2xl border border-[#174B50]/15 bg-[#DEE9E9] p-4 text-[#272B2B] shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] sm:p-5";
+const panelCls = "n3-light rounded-2xl border border-[#174B50]/15 bg-[#F5F1E8] p-4 text-[#272B2B] shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] sm:p-5";
+const softCardCls = "n3-light rounded-2xl border border-[#174B50]/15 bg-[#DEE9E9] p-4 text-[#272B2B] shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] sm:p-5";
 const rowCls = "flex items-center justify-between gap-3 border-b border-[#174B50]/10 py-2.5 text-sm last:border-0";
 const hintCls = "text-[11px] font-semibold uppercase tracking-[0.18em] text-[#174B50]/60";
 const lightBtn = "border-[#174B50]/25 bg-transparent text-[#174B50] hover:bg-[#174B50]/10 hover:text-[#174B50]";
@@ -1231,7 +1231,7 @@ function Sports({ client }: { client: any }) {
   }
 
   const kitEditor = (label: string, k: Kit, set: (k: Kit) => void) => (
-    <div className="space-y-3 rounded-md border bg-cream p-4">
+    <div className="n3-light space-y-3 rounded-md border bg-cream p-4">
       <p className="eyebrow">{label}</p>
       <div className="grid grid-cols-3 gap-2">
         {(["primary", "secondary", "accent"] as const).map((c) => (
