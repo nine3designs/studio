@@ -507,7 +507,9 @@ function ClientProjects({ client }: { client: any }) {
             <section key={p.id} className={panelCls}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="truncate font-heading text-base font-semibold text-[#174B50]">{p.name}</h3>
+                  <h3 className="truncate font-heading text-base font-semibold text-[#174B50]">
+                    <Link to="/projects/$id" params={{ id: p.id }} className="underline-offset-4 hover:underline">{p.name}</Link>
+                  </h3>
                   <p className="text-xs text-[#272B2B]/55">
                     Due {fmtDate(p.due_date)}
                     {p.budget ? ` · ${money(p.budget)}` : ""}
@@ -636,7 +638,7 @@ function ClientInvoices({ client }: { client: any }) {
       {rows.length === 0 ? (
         <Empty>No invoices or quotes for this client yet · use the buttons above to start one.</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-[#174B50]/15 bg-[#DEE9E9]">
+        <div className="n3-light overflow-x-auto rounded-2xl border border-[#174B50]/15 bg-[#DEE9E9]">
           <table className="w-full text-sm">
             <thead className="text-left text-[11px] uppercase tracking-[0.14em] text-[#174B50]/60">
               <tr><th className="p-2 sm:p-3">Number</th><th className="hidden p-2 sm:table-cell sm:p-3">Issued</th><th className="p-2 sm:p-3">Due</th><th className="p-2 text-right sm:p-3">Total</th><th className="p-2 sm:p-3">Status</th><th className="p-2 sm:p-3"></th></tr>
@@ -769,7 +771,7 @@ function ClientDocuments({ client }: { client: any }) {
       {rows.length === 0 ? (
         <Empty>Nothing sent yet · proposals and contracts appear here once created.</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-[#174B50]/15 bg-[#DEE9E9]">
+        <div className="n3-light overflow-x-auto rounded-2xl border border-[#174B50]/15 bg-[#DEE9E9]">
           <table className="w-full text-sm">
             <thead className="text-left text-[11px] uppercase tracking-[0.14em] text-[#174B50]/60">
               <tr><th className="p-2 sm:p-3">Document</th><th className="hidden p-2 sm:table-cell sm:p-3">Type</th><th className="p-2 text-right sm:p-3">Value</th><th className="p-2 sm:p-3">Status</th><th className="hidden p-2 sm:table-cell sm:p-3">Sent</th><th className="p-2 sm:p-3"></th></tr>
