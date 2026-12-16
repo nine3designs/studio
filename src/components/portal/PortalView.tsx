@@ -22,7 +22,9 @@ type Any = any;
 
 export function PortalView({ token }: { token: string | null }) {
   const fetchPortal = useServerFn(getPortal);
-  const q = useQuery({ queryKey: ["portal", token], queryFn: () => fetchPortal({ data: { token } }), retry: false, refetchInterval: 30000, refetchOnWindowFocus: true });
+  // Lighter polling: the portal is a glance-and-go page, so a minute between refreshes keeps it
+  // current without re-downloading everything (and re-signing files) every 30 seconds on mobile.
+  const q = useQuery({ queryKey: ["portal", token], queryFn: () => fetchPortal({ data: { token } }), retry: false, refetchInterval: 60000, staleTime: 20000, refetchOnWindowFocus: true });
   if (q.isLoading) return <PortalLoader />;
   if (q.error) return <PortalError error={q.error} />;
   const p = q.data!;
@@ -223,6 +225,7 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
     <Tabs value={tab} onValueChange={setTab}>
       <MobileTabs value={tab} onChange={setTab} tabs={[
         { v: "overview", l: "Overview" },
+        { v: "projects", l: "Projects" },
         { v: "proofs", l: `Proofs${pending ? ` (${pending})` : ""}` },
         { v: "files", l: "Files" },
         { v: "invoices", l: "Invoices" },
@@ -232,6 +235,7 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
       ]} />
       <TabsList className="mb-6 hidden flex-wrap md:flex">
         <TabsTrigger value="overview">Overview</TabsTrigger>
+        <TabsTrigger value="projects">Projects</TabsTrigger>
         <TabsTrigger value="proofs">Proofs{pending ? ` (${pending})` : ""}</TabsTrigger>
         <TabsTrigger value="files">Files</TabsTrigger>
         <TabsTrigger value="invoices">Invoices</TabsTrigger>
@@ -244,7 +248,7 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
         <div className="md:col-span-2 portal-fade"><WhatNew p={p} token={token} /></div>
         <OnboardingList p={p} token={token} />
         <QuestionnaireCard p={p} token={token} />
-        <Section title="Project progress">
+        <Section title="Your projects">
           {p.projects.length === 0 ? <Empty>No projects yet.</Empty> : p.projects.map((pr: Any) => {
             const ms = [...(pr.milestones ?? [])].sort((a: Any, b: Any) => a.position - b.position);
             const pct = ms.length ? Math.round((ms.filter((m: Any) => m.done).length / ms.length) * 100) : 0;
@@ -252,14 +256,14 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
               <div key={pr.id} className="mb-5 last:mb-0">
                 <div className="flex justify-between gap-2"><p className="font-medium">{pr.name}</p><StatusBadge status={pr.status} /></div>
                 <div className="mt-2 flex items-center gap-3"><Progress value={pct} className="h-1.5" /><span className="text-xs text-muted-foreground">{pct}%</span></div>
-                <ul className="mt-2 space-y-1 text-sm">
-                  {ms.map((m: Any) => <li key={m.id} className="flex items-center gap-2"><Check className={`h-3.5 w-3.5 ${m.done ? "text-success" : "text-muted-foreground/30"}`} /><span className={m.done ? "text-muted-foreground" : ""}>{m.title}</span><span className="ml-auto text-xs text-muted-foreground">{m.due_date ? fmtDate(m.due_date) : ""}</span></li>)}
-                </ul>
+                {(() => { const next = ms.find((m: Any) => !m.done); return next ? <p className="mt-1 text-xs text-muted-foreground">Next: {next.title}{next.due_date ? ` · ${fmtDate(next.due_date)}` : ""}</p> : ms.length ? <p className="mt-1 text-xs text-success">All steps done</p> : null; })()}
               </div>
             );
           })}
+          {p.projects.length > 0 && <Button size="sm" variant="outline" className="w-full sm:w-auto" onClick={() => { setTab("projects"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>See every step</Button>}
         </Section>
       </TabsContent>
+      <TabsContent value="projects" className="portal-fade"><ProjectsPanel p={p} /></TabsContent>
       <TabsContent value="proofs"><Proofs proofs={proofs} token={token} /></TabsContent>
       <TabsContent value="files" className="space-y-6">
         <UploadBox token={token} kind="upload" label="Send us files (brand assets, copy, photos)" />
@@ -270,6 +274,78 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
       <TabsContent value="bookcall" className="portal-fade"><BookCall token={token} /></TabsContent>
       <TabsContent value="help" className="portal-fade"><HelpCentre /></TabsContent>
     </Tabs>
+  );
+}
+
+/* ---------------- Projects (client side) ---------------- */
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+function ProjectsPanel({ p }: { p: Any }) {
+  const projects: Any[] = p.projects ?? [];
+  if (projects.length === 0) {
+    return (
+      <Section title="Your projects">
+        <Empty>
+          <span className="block font-medium text-foreground">Nothing kicked off just yet</span>
+          <span className="mt-1 block text-sm">As soon as we start, every step and date will live here so you always know where things are.</span>
+        </Empty>
+      </Section>
+    );
+  }
+  return (
+    <div className="space-y-6">
+      {projects.map((pr: Any) => {
+        const ms = [...(pr.milestones ?? [])].sort((a: Any, b: Any) => a.position - b.position);
+        const done = ms.filter((m: Any) => m.done).length;
+        const pct = ms.length ? Math.round((done / ms.length) * 100) : pr.status === "completed" ? 100 : 0;
+        const next = ms.find((m: Any) => !m.done);
+        const late = !!next?.due_date && String(next.due_date) < todayIso();
+        return (
+          <Section key={pr.id} title={pr.name}>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={pr.status} />
+              {pr.due_date && <span className="rounded-full bg-cream px-2 py-0.5 text-xs text-muted-foreground">Target {fmtDate(pr.due_date)}</span>}
+              {ms.length > 0 && <span className="rounded-full bg-cream px-2 py-0.5 text-xs text-muted-foreground">{done} of {ms.length} steps</span>}
+            </div>
+            {pr.description && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{pr.description}</p>}
+            <div className="mt-4 flex items-center gap-3">
+              <Progress value={pct} className="h-2" />
+              <span className="w-9 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">{pct}%</span>
+            </div>
+
+            {next ? (
+              <div className={`mt-4 rounded-md border px-4 py-3 ${late ? "border-destructive/40 bg-destructive/5" : "bg-cream"}`}>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Next step</p>
+                <p className="mt-1 text-sm font-medium">{next.title}</p>
+                {next.due_date && <p className={`text-xs ${late ? "text-destructive" : "text-muted-foreground"}`}>{late ? "Was due" : "Due"} {fmtDate(next.due_date)}</p>}
+              </div>
+            ) : ms.length > 0 ? (
+              <p className="mt-4 rounded-md bg-success/10 px-4 py-3 text-sm text-success">Every step signed off · thank you</p>
+            ) : null}
+
+            {ms.length > 0 && (
+              <ol className="mt-4">
+                {ms.map((m: Any, i: number) => {
+                  const isNext = next?.id === m.id;
+                  return (
+                    <li key={m.id} className="flex items-start gap-3 border-t py-2 first:border-t-0">
+                      <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold ${m.done ? "border-success bg-success text-white" : isNext ? "border-primary text-primary" : "border-muted-foreground/30 text-muted-foreground"}`}>
+                        {m.done ? <Check className="h-3 w-3" /> : i + 1}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block text-sm ${m.done ? "text-muted-foreground line-through" : isNext ? "font-medium" : ""}`}>{m.title}</span>
+                      </span>
+                      {m.due_date && <span className="shrink-0 text-xs text-muted-foreground">{fmtDate(m.due_date)}</span>}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </Section>
+        );
+      })}
+      <p className="pb-2 text-center text-xs text-muted-foreground">Questions about a date or a step? Book a call from the menu and we will talk it through.</p>
+    </div>
   );
 }
 
@@ -337,7 +413,7 @@ const isImage = (n?: string | null) => !!n && /\.(png|jpe?g|gif|webp|svg)$/i.tes
 
 function Preview({ f }: { f: Any }) {
   const link = f.downloadUrl ?? f.url;
-  if (f.url && isImage(f.file_name)) return <a href={link} download={f.file_name ?? f.title} target="_blank" rel="noopener"><img src={f.url} alt={f.title} className="aspect-[4/3] w-full bg-cream object-contain" /></a>;
+  if (f.url && isImage(f.file_name)) return <a href={link} download={f.file_name ?? f.title} target="_blank" rel="noopener"><img src={f.url} alt={f.title} loading="lazy" decoding="async" className="aspect-[4/3] w-full bg-cream object-contain" /></a>;
   return <a href={link ?? "#"} download={f.file_name ?? f.title} target="_blank" rel="noopener" className="flex aspect-[4/3] items-center justify-center bg-cream text-muted-foreground"><FileText className="h-10 w-10" /></a>;
 }
 

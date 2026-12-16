@@ -86,23 +86,25 @@ export const getPortal = createServerFn({ method: "POST" })
       const join = link.includes("?") ? "&" : "?";
       return label ? `${link}${join}download=${encodeURIComponent(label)}` : `${link}${join}download`;
     };
-    // Queried in small groups: the runtime only allows a handful of outbound connections at
-    // once, and firing everything together is what pushed it past its resource limits.
-    const [onb, projects, files, invoices] = await Promise.all([
-      admin.from("onboarding_items").select("*").eq("client_id", cid).order("position"),
-      admin.from("projects").select("id, name, description, status, due_date, milestones(id, title, due_date, done, position)").eq("client_id", cid).order("created_at", { ascending: false }),
-      admin.from("deliverables").select("*").eq("client_id", cid).order("created_at", { ascending: false }),
-      admin.from("invoices").select("id, number, issue_date, due_date, status, items, tax_rate, paid_at").eq("client_id", cid).neq("status", "draft").order("issue_date", { ascending: false }),
-    ]);
-    const [proposals, fixtures, tasks, activity] = await Promise.all([
-      admin.from("proposals").select("id, kind, title, body, items, status, accepted_name, accepted_at, created_at").eq("client_id", cid).neq("status", "draft").order("created_at", { ascending: false }),
-      admin.from("sports_fixtures").select("*").eq("client_id", cid).order("match_date"),
-      admin.from("tasks").select("id, title, notes, status, priority, due_date").eq("client_id", cid).order("created_at"),
+    // Only load what this portal type actually shows. A standard client portal used to pull
+    // fixtures, board cards and time entries it never renders, which was the slowest part of
+    // the page on a phone. Everything runs in one batch so there is a single round trip.
+    const type = String((client as Any).portal_type ?? "standard");
+    const isSports = type === "sports";
+    const isPm = type === "pm";
+    const isStandard = !isSports && !isPm;
+    const skip = Promise.resolve({ data: [] as Any[] });
+    const [onb, projects, files, invoices, proposals, fixtures, tasks, activity, board, time] = await Promise.all([
+      isStandard ? admin.from("onboarding_items").select("*").eq("client_id", cid).order("position") : skip,
+      isStandard ? admin.from("projects").select("id, name, description, status, due_date, milestones(id, title, due_date, done, position)").eq("client_id", cid).order("created_at", { ascending: false }) : skip,
+      isPm ? skip : admin.from("deliverables").select("*").eq("client_id", cid).order("created_at", { ascending: false }),
+      isSports ? skip : admin.from("invoices").select("id, number, issue_date, due_date, status, items, tax_rate, paid_at").eq("client_id", cid).neq("status", "draft").order("issue_date", { ascending: false }),
+      isStandard ? admin.from("proposals").select("id, kind, title, body, items, status, accepted_name, accepted_at, created_at").eq("client_id", cid).neq("status", "draft").order("created_at", { ascending: false }) : skip,
+      isSports ? admin.from("sports_fixtures").select("*").eq("client_id", cid).order("match_date") : skip,
+      isSports ? admin.from("tasks").select("id, title, notes, status, priority, due_date").eq("client_id", cid).order("created_at") : skip,
       admin.from("activity_log").select("id, message, actor, created_at").eq("client_id", cid).order("created_at", { ascending: false }).limit(15),
-    ]);
-    const [board, time] = await Promise.all([
-      grab(admin.from("board_cards").select("*").eq("client_id", cid).order("position").order("created_at")),
-      grab(admin.from("time_entries").select("*").eq("client_id", cid).order("created_at", { ascending: false })),
+      isPm ? grab(admin.from("board_cards").select("*").eq("client_id", cid).order("position").order("created_at")) : skip,
+      isPm ? grab(admin.from("time_entries").select("*").eq("client_id", cid).order("created_at", { ascending: false })) : skip,
     ]);
     await signBatch([
       ...(files.data ?? []).flatMap((f) => [
