@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { Empty, FormDialog, IconStat, PageHeader, StatusBadge } from "@/components/common";
+import { Empty, FormDialog, PageHeader, StatusBadge } from "@/components/common";
 import { FX_SLOTS, normalizeGraphics } from "@/lib/graphics";
 import { db, logActivity, openFile, retryOnce, uploadFile, useRemove, useRows, useSave } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
@@ -78,9 +78,13 @@ function VersionButton({ f, clientId }: { f: any; clientId: string }) {
 
 const isQuoteStatus = (s: string) => s.startsWith("quote");
 
-const panelCls = "rounded-2xl border border-white/10 bg-white/[0.06] p-5 backdrop-blur";
-const rowCls = "flex items-center justify-between gap-3 border-b border-white/[0.07] py-2.5 text-sm last:border-0";
-const hintCls = "text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B7C2C4]";
+// Hub panels are cream cards with dark text · easier on the eyes than the dark glass panels.
+const panelCls = "rounded-2xl border border-[#174B50]/15 bg-[#F5F1E8] p-4 text-[#272B2B] shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] sm:p-5";
+const softCardCls = "rounded-2xl border border-[#174B50]/15 bg-[#DEE9E9] p-4 text-[#272B2B] shadow-[0_18px_40px_-32px_rgba(0,0,0,0.8)] sm:p-5";
+const rowCls = "flex items-center justify-between gap-3 border-b border-[#174B50]/10 py-2.5 text-sm last:border-0";
+const hintCls = "text-[11px] font-semibold uppercase tracking-[0.18em] text-[#174B50]/60";
+const lightBtn = "border-[#174B50]/25 bg-transparent text-[#174B50] hover:bg-[#174B50]/10 hover:text-[#174B50]";
+const lightInput = "border-[#174B50]/20 bg-white/70 text-[#272B2B] placeholder:text-[#272B2B]/40 focus-visible:ring-[#174B50]/40";
 
 /** Add one project after another without closing the dialog · Nat asked for multi-add from the client page. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -130,7 +134,7 @@ function NewProjectDialog({ client, open, onOpenChange }: { client: any; open: b
         <Button type="submit" className="w-full" disabled={busy}>{busy ? "Adding…" : "Add project"}</Button>
         {added.length > 0 && (
           <div className="rounded-xl border border-white/10 bg-white/[0.06] p-3">
-            <p className={hintCls}>Added this session</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B7C2C4]">Added this session</p>
             <ul className="mt-2 space-y-1 text-sm text-[#F5F1E8]/80">{added.map((n, i) => <li key={`${n}-${i}`}>✓ {n}</li>)}</ul>
             <p className="mt-2 text-xs text-[#F5F1E8]/50">Enter another name to keep going, or close when you're done.</p>
           </div>
@@ -146,7 +150,7 @@ function MilestoneAdder({ projectId, position }: { projectId: string; position: 
   const [title, setTitle] = useState("");
   return (
     <form
-      className="mt-3 flex gap-2"
+      className="mt-3 flex flex-col gap-2 sm:flex-row"
       onSubmit={(e) => {
         e.preventDefault();
         if (!title.trim()) return;
@@ -154,8 +158,8 @@ function MilestoneAdder({ projectId, position }: { projectId: string; position: 
         setTitle("");
       }}
     >
-      <Input className="h-9 text-sm" placeholder="Add a milestone…" value={title} onChange={(e) => setTitle(e.target.value)} />
-      <Button type="submit" size="sm" variant="outline" className="h-9"><Plus className="h-3.5 w-3.5" /> Add</Button>
+      <Input className={`h-9 text-sm ${lightInput}`} placeholder="Add a milestone…" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <Button type="submit" size="sm" variant="outline" className={`h-9 shrink-0 ${lightBtn}`}><Plus className="h-3.5 w-3.5" /> Add</Button>
     </form>
   );
 }
@@ -184,16 +188,16 @@ function ClientDetail() {
       </div>
       <HubStats client={client} />
       <Tabs value={tab} onValueChange={setTab} className="mt-8">
-        <TabsList className="mb-6 flex-wrap">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="projects">Projects</TabsTrigger>
-          <TabsTrigger value="invoices">Invoices</TabsTrigger>
-          <TabsTrigger value="documents">Proposals & docs</TabsTrigger>
-          <TabsTrigger value="files">Proofs & files</TabsTrigger>
-          <TabsTrigger value="onboarding">Onboarding</TabsTrigger>
-          {client.portal_type === "sports" && <TabsTrigger value="sports">Sports</TabsTrigger>}
-          <TabsTrigger value="portal">Details & portal</TabsTrigger>
-          <TabsTrigger value="activity">Activity</TabsTrigger>
+        <TabsList className="mb-6 flex w-full justify-start gap-1 overflow-x-auto rounded-xl p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <TabsTrigger className="shrink-0 whitespace-nowrap" value="overview">Overview</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap" value="projects">Projects</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap" value="invoices">Invoices</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap" value="documents">Proposals & docs</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap" value="files">Proofs & files</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap" value="onboarding">Onboarding</TabsTrigger>
+          {client.portal_type === "sports" && <TabsTrigger className="shrink-0 whitespace-nowrap" value="sports">Sports</TabsTrigger>}
+          <TabsTrigger className="shrink-0 whitespace-nowrap" value="portal">Details & portal</TabsTrigger>
+          <TabsTrigger className="shrink-0 whitespace-nowrap" value="activity">Activity</TabsTrigger>
         </TabsList>
         <TabsContent value="overview"><ClientOverview client={client} onJump={setTab} /></TabsContent>
         <TabsContent value="projects"><ClientProjects client={client} /></TabsContent>
@@ -241,17 +245,33 @@ function HubActions({ client }: { client: any }) {
   const [projOpen, setProjOpen] = useState(false);
   const create = useQuickDoc(client);
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button size="sm" onClick={() => setProjOpen(true)}><Plus className="h-4 w-4" /> Add project</Button>
-      <Button size="sm" variant="outline" onClick={() => create("quote")}><FileText className="h-4 w-4" /> New quote</Button>
-      <Button size="sm" variant="outline" onClick={() => create("invoice")}><Receipt className="h-4 w-4" /> New invoice</Button>
-      <Button variant="outline" size="sm" onClick={() => { navigator.clipboard.writeText(link); toast.success("Portal link copied"); }}>
+    <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+      <Button className="col-span-2 h-10 justify-center sm:col-auto sm:h-8" onClick={() => setProjOpen(true)}><Plus className="h-4 w-4" /> Add project</Button>
+      <Button size="sm" variant="outline" className="h-10 justify-center sm:h-8" onClick={() => create("quote")}><FileText className="h-4 w-4" /> New quote</Button>
+      <Button size="sm" variant="outline" className="h-10 justify-center sm:h-8" onClick={() => create("invoice")}><Receipt className="h-4 w-4" /> New invoice</Button>
+      <Button variant="outline" size="sm" className="h-10 justify-center sm:h-8" onClick={() => { navigator.clipboard.writeText(link); toast.success("Portal link copied"); }}>
         <Copy className="h-4 w-4" /> Portal link
       </Button>
-      <Button variant="outline" size="sm" asChild>
+      <Button variant="outline" size="sm" className="col-span-2 h-10 justify-center sm:col-auto sm:h-8" asChild>
         <a href={link} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Open portal</a>
       </Button>
       <NewProjectDialog client={client} open={projOpen} onOpenChange={setProjOpen} />
+    </div>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function HubCard({ label, value, hint, icon: Icon, tone = "#174B50", soft = false }: { label: string; value: React.ReactNode; hint?: string; icon: React.ComponentType<{ className?: string }>; tone?: string; soft?: boolean }) {
+  return (
+    <div className={soft ? softCardCls : panelCls}>
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ background: `${tone}1A`, color: tone }}>
+          <Icon className="h-4 w-4" />
+        </span>
+        <p className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-[0.14em] text-[#174B50]/60">{label}</p>
+      </div>
+      <p className="mt-3 font-heading text-2xl font-bold tabular-nums tracking-tight text-[#272B2B] sm:text-3xl">{value}</p>
+      {hint && <p className="mt-1 text-[11px] text-[#272B2B]/60">{hint}</p>}
     </div>
   );
 }
@@ -290,17 +310,17 @@ function HubStats({ client }: { client: any }) {
   const doneTasks = cards.filter((c: any) => c.status === "done").length;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <IconStat
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <HubCard
         label="Outstanding"
         value={money(outstanding)}
         icon={Receipt}
-        tint="#E8B44A"
+        tone="#8A6B20"
         hint={overdue > 0 ? `${overdue} overdue` : owed.length > 0 ? `${owed.length} awaiting payment` : "All settled"}
       />
-      <IconStat label={`Paid in ${year}`} value={money(paid)} icon={Wallet} tint="#7FC8A9" hint={`${live.length} invoices raised`} />
-      <IconStat label="Hours this month" value={`${hours.toFixed(1)}h`} icon={Clock3} tint="#9DB4D6" hint={`${time.length} entries logged`} />
-      <IconStat label="Open tasks" value={openTasks} icon={ListChecks} tint="#B7C2C4" hint={`${doneTasks} done`} />
+      <HubCard label={`Paid in ${year}`} value={money(paid)} icon={Wallet} tone="#2E6B52" soft hint={`${live.length} invoices raised`} />
+      <HubCard label="Hours this month" value={`${hours.toFixed(1)}h`} icon={Clock3} tone="#174B50" hint={`${time.length} entries logged`} />
+      <HubCard label="Open tasks" value={openTasks} icon={ListChecks} tone="#3F5E60" soft hint={`${doneTasks} done`} />
     </div>
   );
 }
@@ -333,25 +353,25 @@ function ClientOverview({ client, onJump }: { client: any; onJump: (tab: string)
 
   const attention: { title: string; meta: string; tone: string; tab: string; icon: typeof Receipt }[] = [];
   if (overdue.length > 0)
-    attention.push({ title: `${overdue.length} invoice${overdue.length === 1 ? "" : "s"} overdue`, meta: `${money(total(overdue))} past the due date`, tone: "#E07A6B", tab: "invoices", icon: AlertTriangle });
+    attention.push({ title: `${overdue.length} invoice${overdue.length === 1 ? "" : "s"} overdue`, meta: `${money(total(overdue))} past the due date`, tone: "#A8413A", tab: "invoices", icon: AlertTriangle });
   if (awaiting.length > 0)
-    attention.push({ title: `${awaiting.length} invoice${awaiting.length === 1 ? "" : "s"} awaiting payment`, meta: money(total(awaiting)), tone: "#E8B44A", tab: "invoices", icon: Receipt });
+    attention.push({ title: `${awaiting.length} invoice${awaiting.length === 1 ? "" : "s"} awaiting payment`, meta: money(total(awaiting)), tone: "#8A6B20", tab: "invoices", icon: Receipt });
   if (awaitingSig.length > 0)
-    attention.push({ title: `${awaitingSig.length} document${awaitingSig.length === 1 ? "" : "s"} awaiting signature`, meta: awaitingSig[0]?.title ?? "Sent, not signed yet", tone: "#9DB4D6", tab: "documents", icon: FileText });
+    attention.push({ title: `${awaitingSig.length} document${awaitingSig.length === 1 ? "" : "s"} awaiting signature`, meta: awaitingSig[0]?.title ?? "Sent, not signed yet", tone: "#3E5D7A", tab: "documents", icon: FileText });
   if (proofs.length > 0)
-    attention.push({ title: `${proofs.length} proof${proofs.length === 1 ? "" : "s"} with the client`, meta: "Waiting on their feedback", tone: "#B7C2C4", tab: "files", icon: Upload });
+    attention.push({ title: `${proofs.length} proof${proofs.length === 1 ? "" : "s"} with the client`, meta: "Waiting on their feedback", tone: "#4F6E70", tab: "files", icon: Upload });
   if (onboardLeft > 0)
-    attention.push({ title: `Onboarding ${onboarding.length - onboardLeft}/${onboarding.length} complete`, meta: `${onboardLeft} item${onboardLeft === 1 ? "" : "s"} still to do`, tone: "#7FC8A9", tab: "onboarding", icon: ListChecks });
+    attention.push({ title: `Onboarding ${onboarding.length - onboardLeft}/${onboarding.length} complete`, meta: `${onboardLeft} item${onboardLeft === 1 ? "" : "s"} still to do`, tone: "#2E6B52", tab: "onboarding", icon: ListChecks });
 
   return (
-    <div className="grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
+    <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr] sm:gap-6">
       <section className={panelCls}>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-heading text-base font-semibold text-[#F5F1E8]">Needs your attention</h2>
+          <h2 className="font-heading text-base font-semibold text-[#174B50]">Needs your attention</h2>
           <span className={hintCls}>{attention.length} open</span>
         </div>
         {attention.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-white/15 p-6 text-center text-sm text-[#F5F1E8]/60">
+          <p className="rounded-xl border border-dashed border-[#174B50]/25 p-6 text-center text-sm text-[#272B2B]/60">
             Nothing waiting on you. All clear.
           </p>
         ) : (
@@ -363,16 +383,16 @@ function ClientOverview({ client, onJump }: { client: any; onJump: (tab: string)
                   <button
                     type="button"
                     onClick={() => onJump(a.tab)}
-                    className="group flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-left transition hover:border-white/20 hover:bg-white/[0.08]"
+                    className="group flex w-full items-center gap-3 rounded-xl border border-[#174B50]/15 bg-[#174B50]/[0.04] px-4 py-3 text-left transition hover:border-[#174B50]/30 hover:bg-[#174B50]/[0.08]"
                   >
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: `${a.tone}22`, color: a.tone }}>
                       <Icon className="h-4 w-4" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-[#F5F1E8]">{a.title}</span>
-                      <span className="block truncate text-xs text-[#F5F1E8]/60">{a.meta}</span>
+                      <span className="block truncate text-sm font-semibold text-[#174B50]">{a.title}</span>
+                      <span className="block truncate text-xs text-[#272B2B]/60">{a.meta}</span>
                     </span>
-                    <span className="text-xs font-semibold text-[#B7C2C4] opacity-0 transition group-hover:opacity-100">Open →</span>
+                    <span className="text-xs font-semibold text-[#174B50]/60 opacity-0 transition group-hover:opacity-100">Open →</span>
                   </button>
                 </li>
               );
@@ -382,16 +402,16 @@ function ClientOverview({ client, onJump }: { client: any; onJump: (tab: string)
       </section>
       <div className="space-y-6">
         <section className={panelCls}>
-          <h2 className="mb-4 font-heading text-base font-semibold text-[#F5F1E8]">Live projects</h2>
+          <h2 className="mb-4 font-heading text-base font-semibold text-[#174B50]">Live projects</h2>
           {liveProjects.length === 0 ? (
-            <p className="text-sm text-[#F5F1E8]/60">No active projects.</p>
+            <p className="text-sm text-[#272B2B]/60">No active projects.</p>
           ) : (
             <ul className="space-y-2">
               {liveProjects.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#174B50]/15 bg-[#174B50]/[0.04] px-4 py-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-[#F5F1E8]">{p.name}</p>
-                    <p className="text-xs text-[#F5F1E8]/55">Due {fmtDate(p.due_date)}</p>
+                    <p className="truncate text-sm font-medium text-[#174B50]">{p.name}</p>
+                    <p className="text-xs text-[#272B2B]/55">Due {fmtDate(p.due_date)}</p>
                   </div>
                   <StatusBadge status={p.status} />
                 </li>
@@ -400,17 +420,17 @@ function ClientOverview({ client, onJump }: { client: any; onJump: (tab: string)
           )}
         </section>
         <section className={panelCls}>
-          <h2 className="mb-2 font-heading text-base font-semibold text-[#F5F1E8]">Latest activity</h2>
+          <h2 className="mb-2 font-heading text-base font-semibold text-[#174B50]">Latest activity</h2>
           {activity.length === 0 ? (
-            <p className="text-sm text-[#F5F1E8]/60">No activity yet.</p>
+            <p className="text-sm text-[#272B2B]/60">No activity yet.</p>
           ) : (
             <ul>
               {activity.slice(0, 6).map((a) => (
                 <li key={a.id} className={rowCls}>
-                  <span className="min-w-0 flex-1 truncate text-[#F5F1E8]/80">
-                    <span className="capitalize text-[#F5F1E8]/50">{a.actor}:</span> {a.message}
+                  <span className="min-w-0 flex-1 truncate text-[#272B2B]/80">
+                    <span className="capitalize text-[#272B2B]/50">{a.actor}:</span> {a.message}
                   </span>
-                  <span className="shrink-0 text-xs text-[#F5F1E8]/45">{fmtDate(a.created_at)}</span>
+                  <span className="shrink-0 text-xs text-[#272B2B]/45">{fmtDate(a.created_at)}</span>
                 </li>
               ))}
             </ul>
@@ -435,10 +455,10 @@ function ClientProjects({ client }: { client: any }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[#F5F1E8]/60">{projects.length} project{projects.length === 1 ? "" : "s"} · {cards.length} task cards</p>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => setAddOpen(true)}><Plus className="h-4 w-4" /> Add project</Button>
-          <Button size="sm" variant="outline" onClick={() => navigate({ to: "/projects" })}>
+        <p className="text-sm text-[#272B2B]/60">{projects.length} project{projects.length === 1 ? "" : "s"} · {cards.length} task cards</p>
+        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:flex-wrap">
+          <Button size="sm" className="h-10 justify-center sm:h-8" onClick={() => setAddOpen(true)}><Plus className="h-4 w-4" /> Add project</Button>
+          <Button size="sm" variant="outline" className="h-10 justify-center sm:h-8" onClick={() => navigate({ to: "/projects" })}>
             <FolderKanban className="h-4 w-4" /> Open projects
           </Button>
         </div>
@@ -458,8 +478,8 @@ function ClientProjects({ client }: { client: any }) {
             <section key={p.id} className={panelCls}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="font-heading text-base font-semibold text-[#F5F1E8]">{p.name}</h3>
-                  <p className="text-xs text-[#F5F1E8]/55">
+                  <h3 className="font-heading text-base font-semibold text-[#174B50]">{p.name}</h3>
+                  <p className="text-xs text-[#272B2B]/55">
                     Due {fmtDate(p.due_date)}
                     {p.budget ? ` · ${money(p.budget)}` : ""}
                   </p>
@@ -468,16 +488,16 @@ function ClientProjects({ client }: { client: any }) {
               </div>
               {ms.length > 0 && (
                 <>
-                  <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                    <div className="h-full rounded-full bg-[#B7C2C4]" style={{ width: `${pct}%` }} />
+                  <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[#174B50]/10">
+                    <div className="h-full rounded-full bg-[#174B50]/70" style={{ width: `${pct}%` }} />
                   </div>
                   <p className={`mt-2 ${hintCls}`}>{done}/{ms.length} milestones · {pct}%</p>
                   <ul className="mt-3 space-y-1">
                     {ms.map((m) => (
-                      <li key={m.id} className="flex items-center gap-2.5 text-sm">
-                        <input type="checkbox" className="accent-primary" checked={!!m.done} onChange={(e) => saveMs.mutate({ id: m.id, done: e.target.checked })} />
-                        <span className={m.done ? "text-[#F5F1E8]/45 line-through" : "text-[#F5F1E8]/85"}>{m.title}</span>
-                        <span className="ml-auto text-xs text-[#F5F1E8]/45">{fmtDate(m.due_date)}</span>
+                      <li key={m.id} className="flex items-center gap-2.5 py-0.5 text-sm">
+                        <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#174B50]" checked={!!m.done} onChange={(e) => saveMs.mutate({ id: m.id, done: e.target.checked })} />
+                        <span className={`min-w-0 flex-1 truncate ${m.done ? "text-[#272B2B]/45 line-through" : "text-[#272B2B]/85"}`}>{m.title}</span>
+                        <span className="shrink-0 text-xs text-[#272B2B]/45">{fmtDate(m.due_date)}</span>
                       </li>
                     ))}
                   </ul>
@@ -490,21 +510,21 @@ function ClientProjects({ client }: { client: any }) {
       )}
       <section className={panelCls}>
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-heading text-base font-semibold text-[#F5F1E8]">Open tasks</h2>
+          <h2 className="font-heading text-base font-semibold text-[#174B50]">Open tasks</h2>
           <span className={hintCls}>{openCards.length} to do</span>
         </div>
         {openCards.length === 0 ? (
-          <p className="text-sm text-[#F5F1E8]/60">Nothing open on the board.</p>
+          <p className="text-sm text-[#272B2B]/60">Nothing open on the board.</p>
         ) : (
           <ul>
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             {openCards.slice(0, 10).map((c: any) => (
               <li key={c.id} className={rowCls}>
-                <span className="min-w-0 flex-1 truncate text-[#F5F1E8]/85">
-                  {c.important && <span className="mr-1.5 text-[#E07A6B]">●</span>}
+                <span className="min-w-0 flex-1 truncate text-[#272B2B]/85">
+                  {c.important && <span className="mr-1.5 text-[#A8413A]">●</span>}
                   {c.title}
                 </span>
-                <span className="shrink-0 text-xs text-[#F5F1E8]/45">{c.due_date ? fmtDate(c.due_date) : c.status}</span>
+                <span className="shrink-0 text-xs text-[#272B2B]/45">{c.due_date ? fmtDate(c.due_date) : c.status}</span>
               </li>
             ))}
           </ul>
@@ -533,38 +553,47 @@ function ClientInvoices({ client }: { client: any }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs text-[#F5F1E8]/75">Billed {money(billed)}</span>
-          <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs text-[#F5F1E8]/75">Paid {money(paid)}</span>
-          <span className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-xs text-[#F5F1E8]/75">Outstanding {money(outstanding)}</span>
+        <div className="grid w-full grid-cols-3 gap-2 sm:w-auto">
+          <span className="rounded-xl border border-[#174B50]/15 bg-[#DEE9E9] px-3 py-2">
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#174B50]/60">Billed</span>
+            <span className="block truncate text-sm font-semibold tabular-nums text-[#272B2B]">{money(billed)}</span>
+          </span>
+          <span className="rounded-xl border border-[#174B50]/15 bg-[#DEE9E9] px-3 py-2">
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#174B50]/60">Paid</span>
+            <span className="block truncate text-sm font-semibold tabular-nums text-[#272B2B]">{money(paid)}</span>
+          </span>
+          <span className="rounded-xl border border-[#174B50]/15 bg-[#F5F1E8] px-3 py-2">
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-[#174B50]/60">Outstanding</span>
+            <span className="block truncate text-sm font-semibold tabular-nums text-[#272B2B]">{money(outstanding)}</span>
+          </span>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => create("quote")}><FileText className="h-4 w-4" /> New quote</Button>
-          <Button size="sm" onClick={() => create("invoice")}><Plus className="h-4 w-4" /> New invoice</Button>
+        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:flex-wrap">
+          <Button size="sm" variant="outline" className="h-10 justify-center sm:h-8" onClick={() => create("quote")}><FileText className="h-4 w-4" /> New quote</Button>
+          <Button size="sm" className="h-10 justify-center sm:h-8" onClick={() => create("invoice")}><Plus className="h-4 w-4" /> New invoice</Button>
         </div>
       </div>
       {rows.length === 0 ? (
         <Empty>No invoices or quotes for this client yet · use the buttons above to start one.</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.05]">
+        <div className="overflow-x-auto rounded-2xl border border-[#174B50]/15 bg-[#DEE9E9]">
           <table className="w-full text-sm">
-            <thead className="text-left text-[11px] uppercase tracking-[0.14em] text-[#B7C2C4]">
-              <tr><th className="p-3">Number</th><th className="p-3">Issued</th><th className="p-3">Due</th><th className="p-3 text-right">Total</th><th className="p-3">Status</th><th className="p-3"></th></tr>
+            <thead className="text-left text-[11px] uppercase tracking-[0.14em] text-[#174B50]/60">
+              <tr><th className="p-2 sm:p-3">Number</th><th className="hidden p-2 sm:table-cell sm:p-3">Issued</th><th className="p-2 sm:p-3">Due</th><th className="p-2 text-right sm:p-3">Total</th><th className="p-2 sm:p-3">Status</th><th className="p-2 sm:p-3"></th></tr>
             </thead>
             <tbody>
               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
               {rows.map((i: any) => (
-                <tr key={i.id} className="border-t border-white/[0.07]">
-                  <td className="p-3">
-                    <Link to="/invoices/$id" params={{ id: i.id }} className="font-medium text-[#F5F1E8] underline-offset-4 hover:underline">{i.number}</Link>
+                <tr key={i.id} className="border-t border-[#174B50]/10">
+                  <td className="p-2 whitespace-nowrap sm:p-3">
+                    <Link to="/invoices/$id" params={{ id: i.id }} className="font-medium text-[#174B50] underline-offset-4 hover:underline">{i.number}</Link>
                   </td>
-                  <td className="p-3 text-[#F5F1E8]/70">{fmtDate(i.issue_date)}</td>
-                  <td className="p-3 text-[#F5F1E8]/70">{fmtDate(i.due_date)}</td>
-                  <td className="p-3 text-right tabular-nums text-[#F5F1E8]">{money(invoiceTotals(i.items, i.tax_rate).total)}</td>
-                  <td className="p-3"><StatusBadge status={effectiveStatus(i)} /></td>
-                  <td className="p-3 text-right">
+                  <td className="hidden p-2 text-[#272B2B]/70 sm:table-cell sm:p-3">{fmtDate(i.issue_date)}</td>
+                  <td className="p-2 whitespace-nowrap text-[#272B2B]/70 sm:p-3">{fmtDate(i.due_date)}</td>
+                  <td className="p-2 text-right tabular-nums font-semibold text-[#272B2B] sm:p-3">{money(invoiceTotals(i.items, i.tax_rate).total)}</td>
+                  <td className="p-2 sm:p-3"><StatusBadge status={effectiveStatus(i)} /></td>
+                  <td className="p-2 text-right sm:p-3">
                     {effectiveStatus(i) !== "paid" && effectiveStatus(i) !== "draft" && (
-                      <Button size="sm" variant="ghost" className="h-8 text-[11px] text-[#F5F1E8]/70 hover:text-[#F5F1E8]" onClick={() => save.mutate({ id: i.id, status: "paid", paid_at: new Date().toISOString().slice(0, 10) })}>
+                      <Button size="sm" variant="ghost" className="h-9 whitespace-nowrap px-2 text-[11px] text-[#174B50] hover:bg-[#174B50]/10 hover:text-[#174B50] sm:h-8" onClick={() => save.mutate({ id: i.id, status: "paid", paid_at: new Date().toISOString().slice(0, 10) })}>
                         <CheckCircle2 className="h-3.5 w-3.5" /> Mark paid
                       </Button>
                     )}
@@ -588,7 +617,7 @@ function ClientDocuments({ client }: { client: any }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[#F5F1E8]/60">{rows.length} document{rows.length === 1 ? "" : "s"} sent to this client</p>
+        <p className="text-sm text-[#272B2B]/60">{rows.length} document{rows.length === 1 ? "" : "s"} sent to this client</p>
         <Button size="sm" variant="outline" onClick={() => navigate({ to: "/proposals" })}>
           <FileText className="h-4 w-4" /> Open proposals
         </Button>
@@ -596,26 +625,26 @@ function ClientDocuments({ client }: { client: any }) {
       {rows.length === 0 ? (
         <Empty>Nothing sent yet · proposals and contracts appear here once created.</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-white/10 bg-white/[0.05]">
+        <div className="overflow-x-auto rounded-2xl border border-[#174B50]/15 bg-[#DEE9E9]">
           <table className="w-full text-sm">
-            <thead className="text-left text-[11px] uppercase tracking-[0.14em] text-[#B7C2C4]">
-              <tr><th className="p-3">Document</th><th className="p-3">Type</th><th className="p-3 text-right">Value</th><th className="p-3">Status</th><th className="p-3">Sent</th><th className="p-3"></th></tr>
+            <thead className="text-left text-[11px] uppercase tracking-[0.14em] text-[#174B50]/60">
+              <tr><th className="p-2 sm:p-3">Document</th><th className="hidden p-2 sm:table-cell sm:p-3">Type</th><th className="p-2 text-right sm:p-3">Value</th><th className="p-2 sm:p-3">Status</th><th className="hidden p-2 sm:table-cell sm:p-3">Sent</th><th className="p-2 sm:p-3"></th></tr>
             </thead>
             <tbody>
               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
               {rows.map((r: any) => (
-                <tr key={r.id} className="border-t border-white/[0.07]">
-                  <td className="p-3">
-                    <p className="font-medium text-[#F5F1E8]">{r.title}</p>
-                    {r.status === "accepted" && <p className="text-xs text-[#F5F1E8]/55">Signed by {r.accepted_name} · {fmtDate(r.accepted_at)}</p>}
+                <tr key={r.id} className="border-t border-[#174B50]/10">
+                  <td className="p-2 sm:p-3">
+                    <p className="font-medium text-[#174B50]">{r.title}</p>
+                    {r.status === "accepted" && <p className="text-xs text-[#272B2B]/55">Signed by {r.accepted_name} · {fmtDate(r.accepted_at)}</p>}
                   </td>
-                  <td className="p-3 capitalize text-[#F5F1E8]/70">{r.kind}</td>
-                  <td className="p-3 text-right tabular-nums text-[#F5F1E8]">{money(invoiceTotals(r.items).total)}</td>
-                  <td className="p-3"><StatusBadge status={r.status} /></td>
-                  <td className="p-3 text-[#F5F1E8]/70">{fmtDate(r.created_at)}</td>
-                  <td className="p-3 text-right">
+                  <td className="hidden p-2 capitalize text-[#272B2B]/70 sm:table-cell sm:p-3">{r.kind}</td>
+                  <td className="p-2 text-right font-semibold tabular-nums text-[#272B2B] sm:p-3">{money(invoiceTotals(r.items).total)}</td>
+                  <td className="p-2 sm:p-3"><StatusBadge status={r.status} /></td>
+                  <td className="hidden p-2 text-[#272B2B]/70 sm:table-cell sm:p-3">{fmtDate(r.created_at)}</td>
+                  <td className="p-2 text-right sm:p-3">
                     {r.status === "draft" && (
-                      <Button size="sm" variant="ghost" className="h-8 text-[11px] text-[#F5F1E8]/70 hover:text-[#F5F1E8]" onClick={() => save.mutate({ id: r.id, status: "sent" })}>
+                      <Button size="sm" variant="ghost" className="h-9 whitespace-nowrap px-2 text-[11px] text-[#174B50] hover:bg-[#174B50]/10 hover:text-[#174B50] sm:h-8" onClick={() => save.mutate({ id: r.id, status: "sent" })}>
                         <Send className="h-3.5 w-3.5" /> Send
                       </Button>
                     )}
