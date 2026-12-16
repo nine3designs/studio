@@ -41,8 +41,8 @@ function InvoiceEditor() {
   const client = clients.find((c) => c.id === v.client_id);
 
   async function persist(extra: Record<string, unknown> = {}) {
-    const { id, client_id, number, issue_date, due_date, status, items, notes, tax_rate, paid_at } = { ...v, ...extra };
-    await save.mutateAsync({ id, client_id, number, issue_date, due_date, status, items, notes, tax_rate, paid_at });
+    const { id, client_id, number, issue_date, due_date, status, items, notes, tax_rate, paid_at, payment_option } = { ...v, ...extra };
+    await save.mutateAsync({ id, client_id, number, issue_date, due_date, status, items, notes, tax_rate, paid_at, payment_option });
     if (extra["status"] && client_id) await logActivity(client_id, `${isQuote ? "Quote" : "Invoice"} ${number} marked ${extra["status"].replace("quote_", "")}`);
   }
 
@@ -94,6 +94,16 @@ function InvoiceEditor() {
             <div className="space-y-1.5"><Label>Issued</Label><Input type="date" value={v.issue_date ?? ""} onChange={(e) => setV({ ...v, issue_date: e.target.value })} /></div>
             <div className="space-y-1.5"><Label>{isQuote ? "Valid until" : "Due"}</Label><Input type="date" value={v.due_date ?? ""} onChange={(e) => setV({ ...v, due_date: e.target.value || null })} /></div>
             <div className="space-y-1.5"><Label>VAT %</Label><Input type="number" value={v.tax_rate} onChange={(e) => setV({ ...v, tax_rate: Number(e.target.value) })} /></div>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Payment</Label>
+            <select className={sel} value={v.payment_option ?? "deposit"} onChange={(e) => setV({ ...v, payment_option: e.target.value })}>
+              <option value="deposit">50% deposit, balance on sign off</option>
+              <option value="full">Pay in full, no deposit</option>
+            </select>
+            {v.payment_option === "full" && (
+              <p className="text-[11px] text-muted-foreground">The document shows the full amount payable with no 50% deposit line.</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label>Line items</Label>

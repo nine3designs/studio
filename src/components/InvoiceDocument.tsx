@@ -9,6 +9,8 @@ export type InvoiceDoc = {
   items: LineItem[];
   tax_rate: number;
   notes?: string | null;
+  /** "deposit" (50% up front) or "full" (pay the whole amount to proceed). */
+  payment_option?: string | null;
   client?: { name: string; company?: string | null; email?: string | null } | null;
 };
 
@@ -29,6 +31,7 @@ function dmy(d?: string | null) {
 export function InvoiceDocument({ inv, ref }: { inv: InvoiceDoc; ref?: Ref<HTMLDivElement> }) {
   const t = invoiceTotals(inv.items, inv.tax_rate);
   const isQuote = inv.status.startsWith("quote");
+  const payFull = inv.payment_option === "full";
   const docLabel = isQuote ? "QUOTE" : "INVOICE";
   return (
     <div
@@ -107,10 +110,17 @@ export function InvoiceDocument({ inv, ref }: { inv: InvoiceDoc; ref?: Ref<HTMLD
               <span className="font-bold tracking-wide">GRAND TOTAL:</span>
               <span className="inline-block w-44 border-b-2 text-right font-bold" style={{ borderColor: PETROL }}>{money(t.total)}</span>
             </div>
-            <div className="flex items-end justify-end gap-3">
-              <span className="font-bold tracking-wide">DEPOSIT AMOUNT (50%):</span>
-              <span className="inline-block w-40 border-b-2 text-right font-bold" style={{ borderColor: PETROL }}>{money(t.total / 2)}</span>
-            </div>
+            {payFull ? (
+              <div className="flex items-end justify-end gap-3">
+                <span className="font-bold tracking-wide">{isQuote ? "PAYABLE IN FULL:" : "AMOUNT DUE:"}</span>
+                <span className="inline-block w-44 border-b-2 text-right font-bold" style={{ borderColor: PETROL }}>{money(t.total)}</span>
+              </div>
+            ) : (
+              <div className="flex items-end justify-end gap-3">
+                <span className="font-bold tracking-wide">DEPOSIT AMOUNT (50%):</span>
+                <span className="inline-block w-40 border-b-2 text-right font-bold" style={{ borderColor: PETROL }}>{money(t.total / 2)}</span>
+              </div>
+            )}
           </div>
 
           {/* notes */}
@@ -123,7 +133,11 @@ export function InvoiceDocument({ inv, ref }: { inv: InvoiceDoc; ref?: Ref<HTMLD
           <div className="mt-10 flex items-end justify-between gap-6">
             <div className="max-w-[62%]">
               <p className="text-[15px] font-bold">Terms and Conditions:</p>
-              {isQuote ? (
+              {isQuote && payFull ? (
+                <p className="mt-1 text-[14px] italic leading-relaxed">
+                  Quotes are valid for <span className="font-bold not-italic">14 days</span> from the date on this document. Once the quote is agreed an invoice will follow. This piece of work is payable <span className="font-bold not-italic">in full</span> to proceed, so there is no 50% deposit split. Your designs will be watermarked and full versions will not be sent until payment has been received.
+                </p>
+              ) : isQuote ? (
                 <p className="mt-1 text-[14px] italic leading-relaxed">
                   Quotes are valid for <span className="font-bold not-italic">14 days</span> from the date on this document. Once the quote is agreed an invoice will follow. For your order to proceed we require a <span className="font-bold not-italic">50% Deposit</span> with the remaining amount to be paid once final proofs are signed off. Your designs will be watermarked and full versions will not be sent until the balance has been received.
                 </p>
