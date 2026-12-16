@@ -31,6 +31,22 @@ export function PortalView({ token }: { token: string | null }) {
   if (q.isLoading) return <PortalLoader />;
   if (q.error) return <PortalError error={q.error} />;
   const p = q.data!;
+  // The brand questionnaire opens in its own window (/portal/<link>?questionnaire=1) so the
+  // client gets a clean full-page form instead of an overlay inside the portal shell.
+  const questionnaireOnly =
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("questionnaire") === "1";
+  if (questionnaireOnly) {
+    return (
+      <QuestionnairePage
+        p={p}
+        token={token}
+        onClose={() => {
+          if (window.opener) window.close();
+          else window.location.href = window.location.pathname;
+        }}
+      />
+    );
+  }
   return (
     <Shell name={p.client.company || p.client.name} tone={p.client.portal_type === "sports" ? "sports" : p.client.portal_type === "pm" ? "pm" : undefined}>
       {p.client.portal_type === "sports" ? <SportsPortal p={p} token={token} /> : p.client.portal_type === "pm" ? <PMPortal p={p} token={token} /> : <StandardPortal p={p} token={token} />}
@@ -2236,17 +2252,20 @@ function QuestionnairePage({ p, token, onClose }: { p: Any; token: string | null
 }
 
 function QuestionnaireCard({ p, token }: { p: Any; token: string | null }) {
-  const [open, setOpen] = useState(false);
   const done = (p.activity ?? []).some((a: Any) => /questionnaire/i.test(a.message ?? ""));
+  const openQuestionnaire = () => {
+    const url = `${window.location.origin}${window.location.pathname}?questionnaire=1`;
+    const win = window.open(url, "_blank");
+    if (!win) window.location.href = url;
+  };
   return (
     <Section title="Brand questionnaire">
-      {open && <QuestionnairePage p={p} token={token} onClose={() => setOpen(false)} />}
       {done ? (
         <div className="flex items-start gap-3 text-sm"><ClipboardList className="mt-0.5 h-4 w-4 text-success" /><p>Questionnaire received · thank you! We'll use it to shape your concepts.</p></div>
       ) : (
         <>
           <p className="mb-4 text-sm text-muted-foreground">A few quick questions so we can nail your brief. Takes about ten minutes · your answers save as you type.</p>
-          <Button size="sm" onClick={() => setOpen(true)}><ClipboardList className="h-4 w-4" /> Fill it in</Button>
+          <Button size="sm" onClick={openQuestionnaire}><ClipboardList className="h-4 w-4" /> Fill it in</Button>
         </>
       )}
     </Section>

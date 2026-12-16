@@ -54,10 +54,24 @@ export function InvoiceDocument({ inv, ref }: { inv: InvoiceDoc; ref?: Ref<HTMLD
       </div>
 
       {/* cream card with angled top-right cut */}
-      <div className="relative z-10 mx-10 mt-12 rounded-[28px]" style={{ background: PORCELAIN }}>
+      <div className="relative z-10 mx-10 mt-10 rounded-[28px]" style={{ background: PORCELAIN }}>
+        {/* angled notch · a CSS border triangle rather than clip-path, so it also
+            renders cleanly when the sheet is rasterised for the PDF export */}
         <div
           className="absolute right-0 top-0"
-          style={{ width: "38%", height: 118, background: PETROL, clipPath: "polygon(0 0, 100% 0, 100% 100%)" }}
+          style={{
+            width: 0,
+            height: 0,
+            borderTopWidth: 0,
+            borderRightWidth: 281,
+            borderBottomWidth: 118,
+            borderLeftWidth: 0,
+            borderStyle: "solid",
+            borderRightColor: PETROL,
+            borderBottomColor: "transparent",
+            borderTopColor: "transparent",
+            borderLeftColor: "transparent",
+          }}
         />
         <div className="relative px-10 pb-8 pt-9">
           <h1 className="font-heading text-[56px] font-bold leading-none tracking-tight" style={{ color: PETROL, fontFamily: "'Montserrat', sans-serif", fontWeight: 800 }}>
@@ -87,7 +101,7 @@ export function InvoiceDocument({ inv, ref }: { inv: InvoiceDoc; ref?: Ref<HTMLD
               <span className="text-center">QTY</span>
               <span className="pr-6 text-right">PRICE</span>
             </div>
-            <div style={{ background: PAPER, minHeight: 330 }}>
+            <div style={{ background: PAPER, minHeight: 268 }}>
               {inv.items.map((i, k) => (
                 <div key={k} className="grid grid-cols-[1fr_90px_110px] items-start px-6 py-3 text-[14px]">
                   <span className="whitespace-pre-wrap pr-4">{i.description || "·"}</span>
@@ -124,18 +138,18 @@ export function InvoiceDocument({ inv, ref }: { inv: InvoiceDoc; ref?: Ref<HTMLD
           </div>
 
           {/* notes */}
-          <div className="mt-10">
+          <div className="mt-8">
             <p className="text-[15px] font-bold tracking-wide">NOTES:</p>
             {inv.notes && <p className="mt-2 whitespace-pre-wrap text-[14px] leading-relaxed">{inv.notes}</p>}
           </div>
 
           {/* terms + signature */}
-          <div className="mt-10 flex items-end justify-between gap-6">
+          <div className="mt-8 flex items-end justify-between gap-6">
             <div className="max-w-[62%]">
               <p className="text-[15px] font-bold">Terms and Conditions:</p>
               {isQuote && payFull ? (
                 <p className="mt-1 text-[14px] italic leading-relaxed">
-                  Quotes are valid for <span className="font-bold not-italic">14 days</span> from the date on this document. Once the quote is agreed an invoice will follow. This piece of work is payable <span className="font-bold not-italic">in full</span> to proceed, so there is no 50% deposit split. Your designs will be watermarked and full versions will not be sent until payment has been received.
+                  Quotes are valid for <span className="font-bold not-italic">14 days</span> from the date on this document. This piece of work is payable <span className="font-bold not-italic">in full</span> to proceed, so there is no 50% deposit split. Designs stay watermarked until payment clears.
                 </p>
               ) : isQuote ? (
                 <p className="mt-1 text-[14px] italic leading-relaxed">
@@ -147,7 +161,7 @@ export function InvoiceDocument({ inv, ref }: { inv: InvoiceDoc; ref?: Ref<HTMLD
                 </p>
               )}
             </div>
-            <img src={SIGNATURE_URL} alt="" className="mb-1 h-28 w-auto shrink-0" />
+            <img src={SIGNATURE_URL} alt="" className="mb-1 h-24 w-auto shrink-0" />
           </div>
         </div>
       </div>

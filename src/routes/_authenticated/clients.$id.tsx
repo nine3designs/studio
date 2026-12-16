@@ -939,7 +939,9 @@ function PortalSettings({ client }: { client: any }) {
     }
     setSlugDraft(next);
     try {
-      await save.mutateAsync({ id: v.id, portal_slug: next });
+      // saving a readable link implies link access, so flip the access method in the same write
+      await save.mutateAsync({ id: v.id, portal_slug: next, access_method: "link" });
+      setV({ ...v, portal_slug: next, access_method: "link" });
     } catch {
       toast.error("That link is already used by another client");
     }
@@ -972,7 +974,16 @@ function PortalSettings({ client }: { client: any }) {
           <p className="text-[11px] leading-snug text-muted-foreground">Standard is your normal client portal. The PM and sports layouts are bespoke builds with fixed branding for those clients.</p>
         </div>
         <div className="space-y-1.5"><Label>Access method</Label>
-          <select className={sel + " w-full"} value={v.access_method} onChange={(e) => set("access_method", e.target.value)}>
+          <select
+            className={sel + " w-full"}
+            value={v.access_method}
+            onChange={(e) => {
+              const val = e.target.value;
+              // persist straight away so the choice can't snap back to email sign-in
+              setV({ ...v, access_method: val });
+              save.mutate({ id: v.id, access_method: val, portal_email: v.portal_email });
+            }}
+          >
             <option value="link">Secure unique link</option><option value="email">Email sign-in</option>
           </select>
         </div>

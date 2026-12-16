@@ -899,6 +899,21 @@ body:has(.portal-studio) [role="alertdialog"]:not([data-sonner-toast]) {
 body:has(.portal-studio) [role="dialog"] h1, body:has(.portal-studio) [role="dialog"] h2, body:has(.portal-studio) [role="dialog"] h3,
 body:has(.portal-studio) [role="dialog"] .text-primary-deep, body:has(.portal-studio) [role="dialog"] .font-light { color: var(--n3-ink) !important; }
 body:has(.portal-studio) [role="dialog"] .text-muted-foreground { color: var(--n3-muted) !important; }
+/* the paper sheet inside the document viewer keeps its own ink, even in the dialog */
+body:has(.portal-studio) [role="dialog"] .doc-sheet h1,
+body:has(.portal-studio) [role="dialog"] .doc-sheet h2,
+body:has(.portal-studio) [role="dialog"] .doc-sheet h3,
+body:has(.portal-studio) [role="dialog"] .doc-sheet .doc-h2,
+body:has(.portal-studio) [role="dialog"] .doc-sheet .doc-h3,
+body:has(.portal-studio) [role="dialog"] .doc-sheet .text-primary-deep { color: #174B50 !important; }
+body:has(.portal-studio) [role="dialog"] .doc-sheet,
+body:has(.portal-studio) [role="dialog"] .doc-sheet .doc-body,
+body:has(.portal-studio) [role="dialog"] .doc-sheet p,
+body:has(.portal-studio) [role="dialog"] .doc-sheet li,
+body:has(.portal-studio) [role="dialog"] .doc-sheet span { color: #292A2C !important; }
+body:has(.portal-studio) [role="dialog"] .doc-sheet .doc-tick { color: #F5F1E8 !important; }
+body:has(.portal-studio) [role="dialog"] .doc-sheet .text-\[#131717\]\/60,
+body:has(.portal-studio) [role="dialog"] .doc-sheet .text-muted-foreground { color: rgba(41, 42, 44, 0.62) !important; }
 body:has(.portal-studio) [role="dialog"] input, body:has(.portal-studio) [role="dialog"] select, body:has(.portal-studio) [role="dialog"] textarea {
   background-color: rgba(255, 255, 255, 0.06) !important;
   border-color: var(--n3-line) !important;
