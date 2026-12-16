@@ -647,3 +647,75 @@ body:has(.studio-main) [data-sonner-toast] {
   padding-right: 0 !important;
   min-width: 0;
 }
+
+/* =========================================================================
+   LIGHT PANELS INSIDE THE DARK STUDIO · 2026-12-16
+   Nat prefers cream / light-blue cards for anything text-heavy. The dark
+   theme above forces cream ink with !important, which erased text on those
+   panels. Anything marked .n3-light re-asserts dark ink and white controls
+   inside it. Higher specificity, same !important, so it wins cleanly.
+   ========================================================================= */
+.studio-main .n3-light { color: #272B2B !important; }
+.studio-main .n3-light h1,
+.studio-main .n3-light h2,
+.studio-main .n3-light h3,
+.studio-main .n3-light h4,
+.studio-main .n3-light .text-primary-deep { color: #174B50 !important; }
+.studio-main .n3-light .text-muted-foreground { color: rgba(39, 43, 43, 0.62) !important; }
+.studio-main .n3-light .text-primary,
+.studio-main .n3-light .text-primary-soft,
+.studio-main .n3-light .eyebrow { color: #174B50 !important; }
+.studio-main .n3-light .text-primary\/60,
+.studio-main .n3-light .text-primary\/70,
+.studio-main .n3-light .text-primary\/80,
+.studio-main .n3-light .text-primary\/90 { color: rgba(23, 75, 80, 0.72) !important; }
+.studio-main .n3-light .text-success { color: #2E6B52 !important; }
+.studio-main .n3-light .text-destructive { color: #A8413A !important; }
+
+/* inner cards read as white paper on the tinted panel */
+.studio-main .n3-light .bg-card,
+.studio-main .n3-light .bg-white,
+.studio-main .n3-light .bg-white\/70,
+.studio-main .n3-light .bg-white\/80,
+.studio-main .n3-light .bg-cream,
+.studio-main .n3-light .bg-secondary,
+.studio-main .n3-light .bg-muted {
+  background-color: rgba(255, 255, 255, 0.66) !important;
+  border-color: rgba(23, 75, 80, 0.15) !important;
+  color: #272B2B !important;
+  box-shadow: none;
+}
+.studio-main .n3-light .bg-accent,
+.studio-main .n3-light .bg-accent\/50,
+.studio-main .n3-light .hover\:bg-accent:hover {
+  background-color: rgba(23, 75, 80, 0.08) !important;
+  color: #272B2B !important;
+}
+
+/* lines */
+.studio-main .n3-light .border,
+.studio-main .n3-light .border-border,
+.studio-main .n3-light .border-border\/60,
+.studio-main .n3-light .border-border\/50,
+.studio-main .n3-light [class*="border-white/"] { border-color: rgba(23, 75, 80, 0.16) !important; }
+.studio-main .n3-light tr { border-color: rgba(23, 75, 80, 0.12) !important; }
+.studio-main .n3-light thead th { color: rgba(39, 43, 43, 0.6) !important; }
+
+/* controls on paper, not glass */
+.studio-main .n3-light input,
+.studio-main .n3-light select,
+.studio-main .n3-light textarea {
+  background-color: #ffffff !important;
+  border-color: rgba(23, 75, 80, 0.22) !important;
+  color: #272B2B !important;
+}
+.studio-main .n3-light select option { background-color: #ffffff; color: #272B2B; }
+.studio-main .n3-light input::placeholder,
+.studio-main .n3-light textarea::placeholder { color: rgba(39, 43, 43, 0.42) !important; }
+.studio-main .n3-light input[type="checkbox"],
+.studio-main .n3-light input[type="radio"] { accent-color: #174B50; }
+
+/* tabs sitting on a light panel */
+.studio-main .n3-light [role="tablist"] { background-color: transparent !important; border-color: rgba(23, 75, 80, 0.15) !important; }
+.studio-main .n3-light [role="tab"] { color: rgba(39, 43, 43, 0.62) !important; }
+.studio-main .n3-light [role="tab"][data-state="active"] { background-color: rgba(23, 75, 80, 0.12) !important; color: #174B50 !important; }
