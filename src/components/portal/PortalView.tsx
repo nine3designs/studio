@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, CalendarDays, Check, ChevronDown, Bell, ClipboardList, Download, FileText, Heart, HelpCircle, Image as ImageIcon, Menu, PartyPopper, Upload, X, Home, Plus, Trash2 } from "lucide-react";
@@ -10,6 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, StatusBadge } from "@/components/common";
+import { downloadElementAsPdf } from "@/lib/pdf";
 import { supabase } from "@/integrations/supabase/client";
 import { getPortal, portalAction } from "@/lib/portal.functions";
 import { PMPortal } from "@/components/portal/PMPortal";
@@ -453,10 +454,13 @@ function Documents({ docs, token }: { docs: Any[]; token: string | null }) {
 function DocCard({ d, token }: { d: Any; token: string | null }) {
   const act = useAct(token);
   const [name, setName] = useState("");
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const items = (d.items ?? []) as LineItem[];
   const total = invoiceTotals(items).total;
   return (
     <div className="rounded-md border bg-card p-6">
+      <div ref={cardRef}>
       <div className="flex items-start justify-between gap-3"><div><p className="eyebrow capitalize">{d.kind}</p><h3 className="mt-1 font-heading text-xl font-semibold text-primary-deep">{d.title}</h3></div><StatusBadge status={d.status} /></div>
       {d.body && <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed">{d.body}</p>}
       {items.length > 0 && (
@@ -465,6 +469,27 @@ function DocCard({ d, token }: { d: Any; token: string | null }) {
           <tr className="border-t font-semibold"><td className="py-2" colSpan={2}>Total</td><td className="py-2 text-right">{money(total)}</td></tr>
         </tbody></table>
       )}
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={pdfBusy}
+          onClick={async () => {
+            if (!cardRef.current) return;
+            setPdfBusy(true);
+            try {
+              await downloadElementAsPdf(cardRef.current, `Nine3-${d.title ?? "document"}`, { widthPx: 820 });
+            } catch {
+              toast.error("The PDF could not be made · you can still read it all here.");
+            }
+            setPdfBusy(false);
+          }}
+        >
+          <Download className="h-4 w-4" /> {pdfBusy ? "Preparing…" : "Download PDF"}
+        </Button>
+        <p className="text-xs text-muted-foreground">Keep a copy for your records.</p>
+      </div>
       {d.status === "accepted" ? <p className="mt-4 text-sm text-success">Accepted by {d.accepted_name} on {fmtDate(d.accepted_at)}</p> : (d.kind === "proposal" || d.kind === "contract") && d.status === "sent" && (
         <div className="mt-5 flex flex-wrap items-end gap-2 border-t pt-4">
           <div className="flex-1 space-y-1"><p className="text-xs text-muted-foreground">Type your full name to accept and sign</p><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" /></div>

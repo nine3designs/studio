@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
   Clock3,
   Copy,
@@ -10,6 +11,7 @@ import {
   FolderKanban,
   GitBranch,
   ListChecks,
+  Mail,
   Plus,
   Receipt,
   RefreshCw,
@@ -31,6 +33,7 @@ import { FX_SLOTS, normalizeGraphics } from "@/lib/graphics";
 import { db, logActivity, openFile, retryOnce, uploadFile, useRemove, useRows, useSave } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
 import { studioSetGraphic, studioUploadUrl } from "@/lib/studio.functions";
+import { sendClientUpdateEmail } from "@/lib/notify.functions";
 import { effectiveStatus, fmtDate, invoiceTotals, money, nextDocNumber, portalLink, portalLinkFor, randomToken } from "@/lib/format";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -85,6 +88,9 @@ const rowCls = "flex items-center justify-between gap-3 border-b border-[#174B50
 const hintCls = "text-[11px] font-semibold uppercase tracking-[0.18em] text-[#174B50]/60";
 const lightBtn = "border-[#174B50]/25 bg-transparent text-[#174B50] hover:bg-[#174B50]/10 hover:text-[#174B50]";
 const lightInput = "border-[#174B50]/20 bg-white/70 text-[#272B2B] placeholder:text-[#272B2B]/40 focus-visible:ring-[#174B50]/40";
+// Recolours the shared form controls inside a cream panel (they ship dark by default).
+const panelTint = "[&_label]:text-[#272B2B] [&_input]:border-[#174B50]/20 [&_input]:bg-white/70 [&_input]:text-[#272B2B] [&_select]:border-[#174B50]/20 [&_select]:bg-white/70 [&_select]:text-[#272B2B] [&_textarea]:border-[#174B50]/20 [&_textarea]:bg-white/70 [&_textarea]:text-[#272B2B] [&_.text-muted-foreground]:text-[#272B2B]/65";
+const formPanelCls = `${panelCls} space-y-4 ${panelTint}`;
 
 /** Add one project after another without closing the dialog · Nat asked for multi-add from the client page. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -204,7 +210,7 @@ function ClientDetail() {
         <TabsContent value="invoices"><ClientInvoices client={client} /></TabsContent>
         <TabsContent value="documents"><ClientDocuments client={client} /></TabsContent>
         <TabsContent value="files"><Files clientId={id} /></TabsContent>
-        <TabsContent value="onboarding"><Onboarding clientId={id} /></TabsContent>
+        <TabsContent value="onboarding"><Onboarding client={client} /></TabsContent>
         <TabsContent value="sports"><Sports client={client} /></TabsContent>
         <TabsContent value="portal"><PortalSettings client={client} /></TabsContent>
         <TabsContent value="activity"><Activity clientId={id} /></TabsContent>
@@ -447,10 +453,33 @@ function ClientProjects({ client }: { client: any }) {
   const milestones = useRows("milestones").data ?? [];
   const cards = useRows("board_cards", { eq: ["client_id", client.id] }).data ?? [];
   const saveMs = useSave("milestones");
+  const saveProject = useSave("projects", "Project updated");
+  const removeProject = useRemove("projects", "Project deleted");
   const navigate = useNavigate();
   const [addOpen, setAddOpen] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const openCards = cards.filter((c: any) => c.status !== "done");
+
+  // Copy a project and its milestones so a repeat job takes seconds.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async function duplicateProject(p: any, ms: any[]) {
+    try {
+      const row = await saveProject.mutateAsync({
+        client_id: client.id,
+        name: `${p.name} (copy)`,
+        status: "active",
+        start_date: new Date().toISOString().slice(0, 10),
+        due_date: p.due_date ?? null,
+        budget: p.budget ?? null,
+      });
+      if (ms.length && row?.id) {
+        await db.from("milestones").insert(ms.map((m, i) => ({ project_id: row.id, title: m.title, due_date: m.due_date ?? null, position: i })));
+      }
+      toast.success("Project duplicated");
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -477,14 +506,46 @@ function ClientProjects({ client }: { client: any }) {
           return (
             <section key={p.id} className={panelCls}>
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-heading text-base font-semibold text-[#174B50]">{p.name}</h3>
+                <div className="min-w-0">
+                  <h3 className="truncate font-heading text-base font-semibold text-[#174B50]">{p.name}</h3>
                   <p className="text-xs text-[#272B2B]/55">
                     Due {fmtDate(p.due_date)}
                     {p.budget ? ` · ${money(p.budget)}` : ""}
+                    {ms.length > 0 ? ` · ${done}/${ms.length} milestones` : ""}
                   </p>
                 </div>
                 <StatusBadge status={p.status} />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <select
+                  aria-label={`Status for ${p.name}`}
+                  className={`h-9 rounded-md border px-2 text-xs ${lightInput}`}
+                  value={p.status ?? "active"}
+                  onChange={(e) => saveProject.mutate({ id: p.id, status: e.target.value })}
+                >
+                  <option value="active">Active</option>
+                  <option value="on_hold">On hold</option>
+                  <option value="completed">Completed</option>
+                </select>
+                <input
+                  type="date"
+                  aria-label={`Due date for ${p.name}`}
+                  className={`h-9 rounded-md border px-2 text-xs ${lightInput}`}
+                  value={p.due_date ?? ""}
+                  onChange={(e) => saveProject.mutate({ id: p.id, due_date: e.target.value || null })}
+                />
+                <Button size="sm" variant="outline" className={`h-9 ${lightBtn}`} onClick={() => duplicateProject(p, ms)}>
+                  <Copy className="h-3.5 w-3.5" /> Duplicate
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={`Delete ${p.name}`}
+                  className="h-9 px-2 text-[#A8413A] hover:bg-[#A8413A]/10 hover:text-[#A8413A]"
+                  onClick={() => { if (confirm(`Delete "${p.name}"? Milestones will go with it.`)) removeProject.mutate(p.id); }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
               </div>
               {ms.length > 0 && (
                 <>
@@ -495,7 +556,7 @@ function ClientProjects({ client }: { client: any }) {
                   <ul className="mt-3 space-y-1">
                     {ms.map((m) => (
                       <li key={m.id} className="flex items-center gap-2.5 py-0.5 text-sm">
-                        <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#174B50]" checked={!!m.done} onChange={(e) => saveMs.mutate({ id: m.id, done: e.target.checked })} />
+                        <Tick label={m.title} checked={!!m.done} onChange={(v) => saveMs.mutate({ id: m.id, done: v })} />
                         <span className={`min-w-0 flex-1 truncate ${m.done ? "text-[#272B2B]/45 line-through" : "text-[#272B2B]/85"}`}>{m.title}</span>
                         <span className="shrink-0 text-xs text-[#272B2B]/45">{fmtDate(m.due_date)}</span>
                       </li>
@@ -609,19 +670,102 @@ function ClientInvoices({ client }: { client: any }) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+// Standard templates Nat already keeps · one click makes a draft for this client, ready to send for signature.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function NewDocDialog({ client, open, onOpenChange }: { client: any; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const all = useRows("templates", { order: "name", asc: true }).data ?? [];
+  const save = useSave("proposals", "Draft created");
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const templates = all.filter((t: any) => ["proposal", "contract", "reference"].includes(t.kind));
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async function create(t: any) {
+    setBusy(true);
+    try {
+      const row = await save.mutateAsync({
+        client_id: client.id,
+        kind: t.kind,
+        title: `${t.name} · ${client.name}`,
+        body: String(t.body ?? "").replaceAll("{client}", client.name ?? ""),
+        items: Array.isArray(t.items) ? t.items : [],
+        status: "draft",
+      });
+      onOpenChange(false);
+      navigate({ to: "/documents/$id", params: { id: row.id } });
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+    setBusy(false);
+  }
+
+  const groups = [
+    ["contract", "Contracts to sign"],
+    ["proposal", "Proposals"],
+    ["reference", "Handy documents"],
+  ] as const;
+
+  return (
+    <FormDialog open={open} onOpenChange={onOpenChange} title={`New document for ${client.name}`}>
+      <p className="text-sm text-[#F5F1E8]/70">
+        Pick a template · it becomes a draft you can tweak, then send. The client can read it, download a PDF and sign it in their portal.
+      </p>
+      <div className="mt-4 space-y-4">
+        {groups.map(([kind, label]) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const list = templates.filter((t: any) => t.kind === kind);
+          if (!list.length) return null;
+          return (
+            <div key={kind}>
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B7C2C4]">{label}</p>
+              <ul className="space-y-2">
+                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                {list.map((t: any) => (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => create(t)}
+                      className="flex w-full items-start gap-3 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5 text-left transition hover:border-white/25 hover:bg-white/[0.09] disabled:opacity-50"
+                    >
+                      <FileText className="mt-0.5 h-4 w-4 shrink-0 text-[#B7C2C4]" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-[#F5F1E8]">{t.name}</span>
+                        {t.description && <span className="block truncate text-xs text-[#F5F1E8]/55">{t.description}</span>}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    </FormDialog>
+  );
+}
+
 function ClientDocuments({ client }: { client: any }) {
   const rows = useRows("proposals", { eq: ["client_id", client.id] }).data ?? [];
   const save = useSave("proposals", "Saved");
   const navigate = useNavigate();
+  const [docOpen, setDocOpen] = useState(false);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[#272B2B]/60">{rows.length} document{rows.length === 1 ? "" : "s"} sent to this client</p>
-        <Button size="sm" variant="outline" onClick={() => navigate({ to: "/proposals" })}>
-          <FileText className="h-4 w-4" /> Open proposals
-        </Button>
+        <p className="text-sm text-[#272B2B]/60">{rows.length} document{rows.length === 1 ? "" : "s"} for this client</p>
+        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:flex sm:flex-wrap">
+          <Button size="sm" className="h-10 justify-center sm:h-8" onClick={() => setDocOpen(true)}>
+            <Plus className="h-4 w-4" /> New from template
+          </Button>
+          <Button size="sm" variant="outline" className="h-10 justify-center sm:h-8" onClick={() => navigate({ to: "/proposals" })}>
+            <FileText className="h-4 w-4" /> All documents
+          </Button>
+        </div>
       </div>
+      <NewDocDialog client={client} open={docOpen} onOpenChange={setDocOpen} />
       {rows.length === 0 ? (
         <Empty>Nothing sent yet · proposals and contracts appear here once created.</Empty>
       ) : (
@@ -635,7 +779,7 @@ function ClientDocuments({ client }: { client: any }) {
               {rows.map((r: any) => (
                 <tr key={r.id} className="border-t border-[#174B50]/10">
                   <td className="p-2 sm:p-3">
-                    <p className="font-medium text-[#174B50]">{r.title}</p>
+                    <Link to="/documents/$id" params={{ id: r.id }} className="font-medium text-[#174B50] underline-offset-4 hover:underline">{r.title}</Link>
                     {r.status === "accepted" && <p className="text-xs text-[#272B2B]/55">Signed by {r.accepted_name} · {fmtDate(r.accepted_at)}</p>}
                   </td>
                   <td className="hidden p-2 capitalize text-[#272B2B]/70 sm:table-cell sm:p-3">{r.kind}</td>
@@ -660,6 +804,121 @@ function ClientDocuments({ client }: { client: any }) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+const NOTIFY_EVENTS = [
+  { key: "project", label: "A new project is added" },
+  { key: "quote", label: "A quote or invoice is ready" },
+  { key: "file", label: "A new proof or file is shared" },
+  { key: "onboarding", label: "An onboarding step is completed" },
+];
+
+// Opt-in email updates for a client · stored in clients.portal_prefs.notify, so no schema change.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function NotifyPanel({ client }: { client: any }) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const prefs: any = client.portal_prefs ?? {};
+  const stored = prefs.notify ?? {};
+  const save = useSave("clients", "Email settings saved");
+  const [enabled, setEnabled] = useState<boolean>(!!stored.email);
+  const [events, setEvents] = useState<string[]>(Array.isArray(stored.events) && stored.events.length ? stored.events : NOTIFY_EVENTS.map((e) => e.key));
+  const [email, setEmail] = useState<string>(client.email ?? "");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setEnabled(!!stored.email);
+    setEvents(Array.isArray(stored.events) && stored.events.length ? stored.events : NOTIFY_EVENTS.map((e) => e.key));
+    setEmail(client.email ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client.id, client.email]);
+
+  function persist(nextEnabled: boolean, nextEvents: string[]) {
+    save.mutate({ id: client.id, portal_prefs: { ...prefs, notify: { email: nextEnabled, events: nextEvents } } });
+  }
+
+  function toggleEvent(key: string) {
+    const next = events.includes(key) ? events.filter((k) => k !== key) : [...events, key];
+    setEvents(next);
+    persist(enabled, next);
+  }
+
+  async function sendTest() {
+    setBusy(true);
+    try {
+      const res = await sendClientUpdateEmail({
+        data: {
+          clientId: client.id,
+          subject: "A quick update from Nine3 Designs",
+          heading: "Test email",
+          message: "This is a test · nothing else has changed. If you can read this, client update emails are working.",
+        },
+      });
+      if (res?.ok) toast.success(`Test email sent to ${res.email}`);
+      else toast.error("Email sending is not switched on yet · add the email service key and it will go out.");
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+    setBusy(false);
+  }
+
+  const hasEmail = !!String(email).trim();
+
+  return (
+    <section className={`${formPanelCls} lg:col-span-2`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-heading text-base font-semibold text-[#174B50]">Email updates</h2>
+          <p className="mt-1 text-sm text-[#272B2B]/65">
+            {hasEmail ? `Send ${client.name} a short email when their project changes.` : "Add an email address to this client to switch updates on."}
+          </p>
+        </div>
+        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${enabled && hasEmail ? "bg-[#174B50] text-[#F5F1E8]" : "bg-[#DEE9E9] text-[#174B50]"}`}>
+          {enabled && hasEmail ? "On" : "Off"}
+        </span>
+      </div>
+
+      {!hasEmail && (
+        <div className="flex flex-col gap-2 rounded-xl border border-[#8A6B20]/30 bg-[#8A6B20]/10 p-3 sm:flex-row sm:items-end">
+          <div className="flex-1 space-y-1.5">
+            <Label>Email address</Label>
+            <Input className={`h-10 ${lightInput}`} type="email" placeholder="client@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <Button className="h-10 justify-center" onClick={() => { if (!email.trim()) return; save.mutate({ id: client.id, email: email.trim() }); }}>Save email</Button>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#174B50]/15 bg-white/60 px-3 py-2.5">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-[#272B2B]">Email me when things change</p>
+          <p className="truncate text-xs text-[#272B2B]/55">{hasEmail ? email : "No email on this profile yet"}</p>
+        </div>
+        <Switch
+          checked={enabled && hasEmail}
+          disabled={!hasEmail}
+          onCheckedChange={(c) => { setEnabled(c); persist(c, events); }}
+        />
+      </div>
+
+      <div className={enabled && hasEmail ? "" : "pointer-events-none opacity-45"}>
+        <p className={`mb-2 ${hintCls}`}>What to send</p>
+        <ul className="space-y-2">
+          {NOTIFY_EVENTS.map((e) => (
+            <li key={e.key} className="flex items-center gap-3 rounded-xl border border-[#174B50]/15 bg-white/55 px-3 py-2">
+              <Tick label={e.label} checked={events.includes(e.key)} onChange={() => toggleEvent(e.key)} />
+              <span className="text-sm text-[#272B2B]">{e.label}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" size="sm" className={`h-9 ${lightBtn}`} disabled={busy || !hasEmail} onClick={sendTest}>
+          <Mail className="h-4 w-4" /> {busy ? "Sending…" : "Send test email"}
+        </Button>
+        <p className="text-xs text-[#272B2B]/50">Sent from hello@nine3designs.co.uk with a link to their portal.</p>
+      </div>
+    </section>
+  );
+}
+
 function PortalSettings({ client }: { client: any }) {
   const save = useSave("clients", "Saved");
   const [v, setV] = useState(client);
@@ -669,8 +928,8 @@ function PortalSettings({ client }: { client: any }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <section className="space-y-4 rounded-md border bg-card p-5">
-        <h2 className="font-semibold text-primary-deep">Details</h2>
+      <section className={formPanelCls}>
+        <h2 className="font-heading text-base font-semibold text-[#174B50]">Details</h2>
         {([["name", "Name"], ["company", "Company / club"], ["email", "Email"], ["phone", "Phone"]] as const).map(([k, l]) => (
           <div key={k} className="space-y-1.5"><Label>{l}</Label><Input value={v[k] ?? ""} onChange={(e) => set(k, e.target.value)} /></div>
         ))}
@@ -681,8 +940,8 @@ function PortalSettings({ client }: { client: any }) {
         </div>
         <div className="space-y-1.5"><Label>Notes</Label><Textarea value={v.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></div>
       </section>
-      <section className="space-y-4 rounded-md border bg-card p-5">
-        <h2 className="font-semibold text-primary-deep">Client portal</h2>
+      <section className={formPanelCls}>
+        <h2 className="font-heading text-base font-semibold text-[#174B50]">Client portal</h2>
         <div className="flex items-center justify-between"><Label>Portal enabled</Label><Switch checked={v.portal_enabled} onCheckedChange={(c) => set("portal_enabled", c)} /></div>
         <div className="space-y-1.5"><Label>Layout</Label>
           <select className={sel + " w-full"} value={v.portal_type} onChange={(e) => set("portal_type", e.target.value)}>
@@ -715,8 +974,9 @@ function PortalSettings({ client }: { client: any }) {
           )}
         </div>
       </section>
+      <NotifyPanel client={client} />
       <div className="lg:col-span-2">
-        <Button onClick={() => {
+        <Button className="w-full sm:w-auto" onClick={() => {
           const { id, name, company, email, phone, status, notes, portal_enabled, portal_type, access_method, portal_email } = v;
           save.mutate({ id, name, company, email, phone, status, notes, portal_enabled, portal_type, access_method, portal_email });
         }}>Save changes</Button>
@@ -725,48 +985,151 @@ function PortalSettings({ client }: { client: any }) {
   );
 }
 
-function Onboarding({ clientId }: { clientId: string }) {
-  const items = useRows("onboarding_items", { eq: ["client_id", clientId], order: "position", asc: true }).data ?? [];
+// Big tappable tick box · used for checklist items and project milestones so the pattern is consistent.
+function Tick({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition ${
+        checked
+          ? "border-[#174B50] bg-[#174B50] text-[#F5F1E8]"
+          : "border-[#174B50]/35 bg-white text-transparent hover:border-[#174B50]/70 hover:bg-white"
+      }`}
+    >
+      <Check className="h-4 w-4" strokeWidth={3} />
+    </button>
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function Onboarding({ client }: { client: any }) {
+  const items = useRows("onboarding_items", { eq: ["client_id", client.id], order: "position", asc: true }).data ?? [];
   const templates = useRows("templates", { eq: ["kind", "onboarding"] }).data ?? [];
   const save = useSave("onboarding_items");
   const remove = useRemove("onboarding_items");
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
+  const [templateId, setTemplateId] = useState("");
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pending = items.filter((i: any) => !i.done);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const finished = items.filter((i: any) => i.done);
+  const doneCount = finished.length;
+  const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
 
   async function applyTemplate(tid: string) {
-    const t = templates.find((x) => x.id === tid);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const t = templates.find((x: any) => x.id === tid);
     if (!t) return;
-    const rows = (t.items as string[]).map((title, i) => ({ client_id: clientId, title, position: items.length + i }));
+    const rows = (t.items as string[]).map((title, i) => ({ client_id: client.id, title, position: items.length + i }));
     const { error } = await db.from("onboarding_items").insert(rows);
     if (error) { toast.error(error.message); return; }
     qc.invalidateQueries();
-    toast.success(`Applied "${t.name}"`);
+    setTemplateId("");
+    toast.success(`Added "${t.name}" · ${rows.length} steps`);
   }
-  const doneCount = items.filter((i) => i.done).length;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function row(i: any) {
+    return (
+      <li key={i.id} className="group flex items-start gap-3 rounded-xl border border-[#174B50]/15 bg-white/55 px-3 py-2.5 transition hover:bg-white/80">
+        <Tick
+          label={i.title}
+          checked={!!i.done}
+          onChange={(v) => save.mutate({ id: i.id, done: v, done_at: v ? new Date().toISOString() : null })}
+        />
+        <div className="min-w-0 flex-1">
+          <p className={`text-sm leading-6 ${i.done ? "text-[#272B2B]/45 line-through" : "text-[#272B2B]"}`}>{i.title}</p>
+          {i.description && <p className="text-xs text-[#272B2B]/55">{i.description}</p>}
+        </div>
+        <button
+          type="button"
+          aria-label={`Remove ${i.title}`}
+          onClick={() => remove.mutate(i.id)}
+          className="mt-0.5 rounded-md p-1.5 text-[#272B2B]/35 opacity-100 transition hover:bg-[#A8413A]/10 hover:text-[#A8413A] sm:opacity-0 sm:group-hover:opacity-100"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </li>
+    );
+  }
 
   return (
-    <section className="rounded-md border bg-card p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold text-primary-deep">Onboarding checklist <span className="text-sm font-normal text-muted-foreground">({doneCount}/{items.length})</span></h2>
-        <select className={sel} value="" onChange={(e) => applyTemplate(e.target.value)}>
-          <option value="">Apply a template…</option>
-          {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
-      </div>
-      {items.length === 0 && <Empty>No checklist yet. Apply a template or add items.</Empty>}
-      <ul className="divide-y">
-        {items.map((i) => (
-          <li key={i.id} className="flex items-center gap-3 py-2 text-sm">
-            <input type="checkbox" checked={i.done} onChange={(e) => save.mutate({ id: i.id, done: e.target.checked, done_at: e.target.checked ? new Date().toISOString() : null })} className="accent-primary" />
-            <span className={i.done ? "text-muted-foreground line-through" : ""}>{i.title}</span>
-            <button className="ml-auto text-muted-foreground hover:text-destructive" onClick={() => remove.mutate(i.id)}><Trash2 className="h-4 w-4" /></button>
-          </li>
-        ))}
-      </ul>
-      <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (!title) return; save.mutate({ client_id: clientId, title, position: items.length }); setTitle(""); }}>
-        <Input placeholder="Add checklist item" value={title} onChange={(e) => setTitle(e.target.value)} /><Button type="submit">Add</Button>
-      </form>
-    </section>
+    <div className="space-y-4">
+      <section className={panelCls}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-heading text-base font-semibold text-[#174B50]">Onboarding checklist</h2>
+            <p className="mt-1 text-sm text-[#272B2B]/65">
+              {items.length === 0
+                ? "Nothing here yet · add the steps you need from this client."
+                : doneCount === items.length
+                  ? "All done · this client is fully set up."
+                  : `${pending.length} step${pending.length === 1 ? "" : "s"} still to go · next up: ${pending[0]?.title}`}
+            </p>
+          </div>
+          <span className="rounded-full bg-[#DEE9E9] px-3 py-1 text-xs font-semibold tabular-nums text-[#174B50]">{doneCount}/{items.length || 0} done</span>
+        </div>
+
+        <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-[#174B50]/10">
+          <div className="h-full rounded-full bg-[#174B50] transition-all" style={{ width: `${pct}%` }} />
+        </div>
+
+        <div className="mt-5 space-y-2">
+          {pending.length > 0 && <ul className="space-y-2">{pending.map(row)}</ul>}
+          {finished.length > 0 && (
+            <>
+              <p className={`mt-4 ${hintCls}`}>Done · {finished.length}</p>
+              <ul className="space-y-2">{finished.map(row)}</ul>
+            </>
+          )}
+          {items.length === 0 && (
+            <p className="rounded-xl border border-dashed border-[#174B50]/25 p-6 text-center text-sm text-[#272B2B]/60">
+              Start from one of your onboarding templates, or type a step below.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-5 grid gap-2 sm:flex sm:items-center">
+          <Input
+            className={`h-10 ${lightInput}`}
+            placeholder="Add a step · e.g. Receive logo files"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || !title.trim()) return;
+              e.preventDefault();
+              save.mutate({ client_id: client.id, title: title.trim(), position: items.length });
+              setTitle("");
+            }}
+          />
+          <div className="flex gap-2">
+            <Button
+              className="h-10 flex-1 justify-center sm:h-9 sm:flex-none"
+              onClick={() => {
+                if (!title.trim()) return;
+                save.mutate({ client_id: client.id, title: title.trim(), position: items.length });
+                setTitle("");
+              }}
+            >
+              <Plus className="h-4 w-4" /> Add step
+            </Button>
+            {templates.length > 0 && (
+              <select className={`h-10 rounded-md border px-2 text-sm sm:h-9 ${lightInput}`} value={templateId} onChange={(e) => { setTemplateId(e.target.value); applyTemplate(e.target.value); }}>
+                <option value="">Use a template…</option>
+                {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+                {templates.map((t: any) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            )}
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -802,14 +1165,14 @@ function Files({ clientId }: { clientId: string }) {
 
   return (
     <div className="space-y-6">
-      <form onSubmit={submit} className="grid gap-3 rounded-md border bg-card p-5 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+      <form onSubmit={submit} className={`grid gap-3 ${panelCls} ${panelTint} md:grid-cols-[1fr_1fr_1fr_auto] md:items-end`}>
         <div className="space-y-1.5"><Label>Type</Label><select className={sel + " w-full"} value={kind} onChange={(e) => setKind(e.target.value)}>{kinds.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</select></div>
         <div className="space-y-1.5"><Label>Title</Label><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Logo concepts v2" /></div>
         <div className="space-y-1.5"><Label>File</Label><Input type="file" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
         <Button type="submit" disabled={busy}><Upload className="h-4 w-4" /> Share</Button>
       </form>
       {files.length === 0 ? <Empty>Nothing shared yet.</Empty> : (
-        <div className="overflow-x-auto rounded-md border bg-card">
+        <div className={`overflow-x-auto ${panelCls} p-0 ${panelTint}`}>
           <table className="w-full text-sm">
             <thead className="bg-cream text-left text-xs uppercase tracking-wider text-muted-foreground"><tr><th className="p-3">Title</th><th className="p-3">Type</th><th className="p-3">From</th><th className="p-3">Status</th><th className="p-3">Feedback</th><th className="p-3"></th></tr></thead>
             <tbody>
@@ -952,8 +1315,8 @@ function Sports({ client }: { client: any }) {
 function Activity({ clientId }: { clientId: string }) {
   const rows = useRows("activity_log", { eq: ["client_id", clientId] }).data ?? [];
   return rows.length === 0 ? <Empty>No activity yet.</Empty> : (
-    <ul className="divide-y rounded-md border bg-card">
-      {rows.map((a) => <li key={a.id} className="flex justify-between gap-4 p-3 text-sm"><span><span className="capitalize text-muted-foreground">{a.actor}:</span> {a.message}</span><span className="text-xs text-muted-foreground">{fmtDate(a.created_at)}</span></li>)}
+    <ul className={`divide-y divide-[#174B50]/10 ${panelCls} p-0 text-[#272B2B] ${panelTint}`}>
+      {rows.map((a) => <li key={a.id} className="flex justify-between gap-4 p-3 text-sm"><span><span className="capitalize text-[#272B2B]/55">{a.actor}:</span> {a.message}</span><span className="shrink-0 text-xs text-[#272B2B]/50">{fmtDate(a.created_at)}</span></li>)}
     </ul>
   );
 }
