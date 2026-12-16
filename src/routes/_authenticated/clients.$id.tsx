@@ -964,11 +964,12 @@ function PortalSettings({ client }: { client: any }) {
         <div className="flex items-center justify-between"><Label>Portal enabled</Label><Switch checked={v.portal_enabled} onCheckedChange={(c) => set("portal_enabled", c)} /></div>
         <div className="space-y-1.5"><Label>Layout</Label>
           <select className={sel + " w-full"} value={v.portal_type} onChange={(e) => set("portal_type", e.target.value)}>
-            <option value="standard">Standard client</option>
-            <option value="pm">Project management (tasks &amp; sign-off)</option>
-            <option value="sports">Weekly sports graphics</option>
+            <option value="standard">Nine3 client portal · projects, quotes, invoices, files</option>
+            <option value="pm">Bespoke PM portal · Advanced Assessment style (tasks &amp; time)</option>
+            <option value="sports">Weekly sports graphics · SPS Ladies</option>
             {!["standard", "pm", "sports"].includes(v.portal_type) && <option value={v.portal_type}>{v.portal_type} (legacy)</option>}
           </select>
+          <p className="text-[11px] leading-snug text-muted-foreground">Standard is your normal client portal. The PM and sports layouts are bespoke builds with fixed branding for those clients.</p>
         </div>
         <div className="space-y-1.5"><Label>Access method</Label>
           <select className={sel + " w-full"} value={v.access_method} onChange={(e) => set("access_method", e.target.value)}>
