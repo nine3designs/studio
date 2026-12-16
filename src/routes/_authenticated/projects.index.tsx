@@ -192,6 +192,7 @@ function ProjectCard({
   onDuplicate: () => void;
 }) {
   const price = Number(p.quote_amount ?? p.budget ?? 0);
+  const hourly = Number(p.hourly_rate ?? 0);
   const msCount = (p.milestones ?? []).length;
   return (
     <div
@@ -216,7 +217,7 @@ function ProjectCard({
         </div>
         <div className="flex items-center justify-between gap-2">
           <dt className="text-[#272B2B]/55">Price</dt>
-          <dd className={`font-heading text-base font-bold tabular-nums ${price ? "text-[#174B50]" : "text-[#272B2B]/45"}`}>{price ? money(price) : "No quote yet"}</dd>
+          <dd className={`font-heading text-base font-bold tabular-nums ${price || hourly ? "text-[#174B50]" : "text-[#272B2B]/45"}`}>{price ? money(price) : hourly ? `£${hourly}/hr` : "No quote yet"}</dd>
         </div>
       </dl>
       <div className="relative z-10 mt-2.5 flex items-center gap-1 border-t border-[#174B50]/12 pt-2 text-[#272B2B]/45 opacity-0 transition-opacity group-hover:opacity-100">

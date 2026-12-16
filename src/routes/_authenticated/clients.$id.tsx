@@ -503,6 +503,7 @@ function ClientProjects({ client }: { client: any }) {
             const done = ms.filter((m: Any) => m.done).length;
             const pct = ms.length ? Math.round((done / ms.length) * 100) : 0;
             const quote = Number(p.quote_amount ?? p.budget ?? 0);
+            const hourly = Number(p.hourly_rate ?? 0);
             return (
               <button
                 key={p.id}
@@ -516,7 +517,7 @@ function ClientProjects({ client }: { client: any }) {
                 </div>
                 <span className="mt-1 text-[11px] text-[#272B2B]/60">Due {fmtDate(p.due_date)}</span>
                 <div className="mt-2 flex items-baseline justify-between gap-2">
-                  <span className={`font-heading text-base font-bold tabular-nums ${quote ? "text-[#272B2B]" : "text-[#272B2B]/40"}`}>{quote ? money(quote) : "No quote yet"}</span>
+                  <span className={`font-heading text-base font-bold tabular-nums ${quote || hourly ? "text-[#272B2B]" : "text-[#272B2B]/40"}`}>{quote ? money(quote) : hourly ? `£${hourly}/hr` : "No quote yet"}</span>
                   {ms.length > 0 && <span className="text-[11px] font-semibold text-[#272B2B]/55">{done}/{ms.length} · {pct}%</span>}
                 </div>
                 <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#174B50]/10">

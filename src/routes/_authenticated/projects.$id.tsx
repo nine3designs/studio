@@ -77,6 +77,7 @@ function ProjectPage() {
 
   const client = p.clients ?? null;
   const quoteTotal = Number(p.quote_amount ?? p.budget ?? 0);
+  const hourlyRate = Number(p.hourly_rate ?? 0);
   const deposit = Number(p.deposit_amount ?? 0);
   const depositIn = !!p.deposit_paid_on;
   const balance = Math.max(quoteTotal - deposit, 0);
@@ -101,6 +102,7 @@ function ProjectPage() {
     { name: "budget", label: "Budget (£)", type: "number" as const },
     { name: "description", label: "Description & scope", type: "textarea" as const },
     { name: "quote_amount", label: "Quote amount (£)", type: "number" as const },
+    { name: "hourly_rate", label: "Hourly rate (£ per hour)", type: "number" as const },
     { name: "quote_status", label: "Quote status", type: "select" as const, options: quoteOptions },
     { name: "quote_sent_on", label: "Quote sent on", type: "date" as const },
     { name: "full_project_price", label: "Full project price after discovery (£)", type: "number" as const },
@@ -331,6 +333,9 @@ function ProjectPage() {
             </div>
             <div className="mt-3">
               <div className={rowLine}><span className={muted}>{isDiscovery ? "Discovery fee" : "Project total"}</span><span className="font-semibold tabular-nums text-[#F5F1E8]">{money(quoteTotal)}</span></div>
+              {hourlyRate > 0 && (
+                <div className={rowLine}><span className={muted}>Hourly rate</span><span className="font-semibold tabular-nums text-[#F5F1E8]">£{hourlyRate}/hr</span></div>
+              )}
               {isDiscovery ? (
                 <>
                   <div className={rowLine}><span className={muted}>Full project price</span><span className="font-semibold tabular-nums text-[#F5F1E8]">{fullPrice ? money(fullPrice) : "—"}</span></div>
