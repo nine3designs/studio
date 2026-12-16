@@ -139,7 +139,7 @@ function Projects() {
         )}
       </FormDialog>
       {shown.length === 0 ? <Empty>No projects here.</Empty> : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
           {shown.map((p, i) => (
             <ProjectCard
               key={p.id}
@@ -197,11 +197,11 @@ function ProjectCard({
     <div
       onDragOver={(e) => { e.preventDefault(); onDragEnter(); }}
       onDrop={(e) => { e.preventDefault(); onDrop(); }}
-      className={`group relative flex aspect-square flex-col overflow-hidden rounded-2xl border bg-card p-4 transition-colors ${isOver ? "border-primary/60 bg-primary/5" : ""} ${isDragging ? "opacity-45" : ""}`}
+      className={`group relative flex flex-col rounded-xl border bg-card px-3.5 py-3 transition-colors ${isOver ? "border-primary/60 bg-primary/5" : ""} ${isDragging ? "opacity-45" : ""}`}
     >
       <Link to="/projects/$id" params={{ id: p.id }} aria-label={`Open ${p.name}`} className="absolute inset-0 z-0" />
-      <h3 className="relative z-10 line-clamp-2 text-base font-semibold leading-snug text-primary-deep">{p.name}</h3>
-      <dl className="relative z-10 mt-3 space-y-1.5 text-xs">
+      <h3 className="relative z-10 truncate text-sm font-semibold text-primary-deep">{p.name}</h3>
+      <dl className="relative z-10 mt-1.5 space-y-0.5 text-[11px] leading-5">
         <div className="flex items-center justify-between gap-2">
           <dt className="text-muted-foreground">Client</dt>
           <dd className="min-w-0 truncate font-medium text-foreground">{p.clients?.name ?? "Internal"}</dd>
@@ -216,10 +216,10 @@ function ProjectCard({
         </div>
         <div className="flex items-center justify-between gap-2">
           <dt className="text-muted-foreground">Price</dt>
-          <dd className={`font-heading text-sm font-bold tabular-nums ${price ? "text-primary-deep" : "text-muted-foreground"}`}>{price ? money(price) : "No quote yet"}</dd>
+          <dd className={`font-heading text-xs font-bold tabular-nums ${price ? "text-primary-deep" : "text-muted-foreground"}`}>{price ? money(price) : "No quote yet"}</dd>
         </div>
       </dl>
-      <div className="relative z-10 mt-auto flex items-center gap-1 pt-3 text-muted-foreground opacity-70 transition-opacity group-hover:opacity-100">
+      <div className="relative z-10 mt-2 flex items-center gap-1 border-t border-white/[0.07] pt-1.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100">
         <button type="button" title="Drag to reorder" draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; onDragStart(); }} onDragEnd={onDragEnd} className="hidden cursor-grab hover:text-primary md:block"><GripVertical className="h-4 w-4" /></button>
         <button type="button" title="Move up" onClick={onMoveUp} className="hover:text-primary md:hidden"><ChevronUp className="h-4 w-4" /></button>
         <button type="button" title="Move down" onClick={onMoveDown} className="hover:text-primary md:hidden"><ChevronDown className="h-4 w-4" /></button>
