@@ -147,7 +147,7 @@ function ProjectPage() {
         label: isDiscovery ? "Balance after discovery credit" : "Balance",
         note: isDiscovery ? "Full project fee less the discovery fee already paid." : "Balance due on completion.",
       },
-      discovery: { amount: quoteTotal, label: "Discovery fee", note: "Discovery fee, deductible from the final project fee." },
+      discovery: { amount: quoteTotal, label: "Discovery fee", note: "Deductable from the total project price once this is known. ETA on this is approximately 2 working days from receipt of payment." },
       full: { amount: fullPrice, label: "Project fee", note: "Full project fee." },
       custom: { amount: custom?.amount ?? 0, label: custom?.description || "Additional work", note: null as string | null },
     }[kind];
@@ -166,6 +166,8 @@ function ProjectPage() {
       client_id: p.client_id,
       project_id: p.id,
       tax_rate: 0,
+      // Discovery work is paid in full up front · everything else starts on the usual 50% deposit.
+      payment_option: isDiscovery ? "full" : "deposit",
       items: [{ description: `${p.name} · ${spec.label}`, quantity: 1, rate: amount }],
       notes: spec.note,
     });
