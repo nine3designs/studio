@@ -508,7 +508,7 @@ function ClientProjects({ client }: { client: any }) {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="truncate font-heading text-base font-semibold text-[#174B50]">
-                    <Link to="/projects/$id" params={{ id: p.id }} className="underline-offset-4 hover:underline">{p.name}</Link>
+                    <a href={`/projects/${p.id}`} className="underline-offset-4 hover:underline">{p.name}</a>
                   </h3>
                   <p className="text-xs text-[#272B2B]/55">
                     Due {fmtDate(p.due_date)}
