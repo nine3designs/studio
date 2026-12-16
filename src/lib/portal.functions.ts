@@ -12,6 +12,12 @@ async function resolveClient(access: Access) {
   if (access.token) {
     const { data } = await supabaseAdmin.from("clients").select("*").eq("portal_token", access.token).eq("access_method", "link").eq("portal_enabled", true).maybeSingle();
     if (data) return { client: data, admin: supabaseAdmin };
+    // Readable links: /portal/redefine-hq-katie (clients.portal_slug, editable in the studio)
+    const pretty = access.token.trim().toLowerCase();
+    if (/^[a-z0-9-]{3,60}$/.test(pretty)) {
+      const { data: bySlug } = await supabaseAdmin.from("clients").select("*").ilike("portal_slug", pretty).eq("portal_enabled", true).maybeSingle();
+      if (bySlug) return { client: bySlug, admin: supabaseAdmin };
+    }
     const slug = access.token.toLowerCase().replace(/[^a-z0-9]/g, "");
     const { data: candidates } = await supabaseAdmin.from("clients").select("*").eq("access_method", "link").eq("portal_enabled", true);
     const named = (candidates ?? []).find((c: { portal_prefs?: { slug?: string | null }; company?: string | null; name?: string | null }) => {
