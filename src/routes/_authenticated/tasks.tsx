@@ -73,10 +73,15 @@ function Tasks() {
             )}
           </div>
           {t.notes && <p className="mt-1 line-clamp-2 text-xs text-[#F5F1E8]/62">{t.notes}</p>}
+          {t.projects?.name && (
+            <p className="mt-1.5 flex min-w-0 items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#F5F1E8]/72">
+              <span className="truncate">{t.projects.name}</span>
+            </p>
+          )}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#F5F1E8]/58">
-            {[t.projects?.name, t.clients?.name].filter(Boolean).map((n: string) => (
-              <span key={n} className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 font-medium text-[#F5F1E8]/60">{n}</span>
-            ))}
+            {t.clients?.name && (
+              <span className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 font-medium text-[#F5F1E8]/60">{t.clients.name}</span>
+            )}
             {t.due_date && <span className="inline-flex items-center gap-1"><Clock3 className="h-3 w-3" /> {fmtDate(t.due_date)}</span>}
           </div>
         </div>

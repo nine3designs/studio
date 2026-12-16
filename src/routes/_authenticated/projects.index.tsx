@@ -198,7 +198,7 @@ function ProjectCard({
     <div
       onDragOver={(e) => { e.preventDefault(); onDragEnter(); }}
       onDrop={(e) => { e.preventDefault(); onDrop(); }}
-      className={`group relative flex flex-col rounded-2xl border border-[#174B50]/15 bg-[#E9F1F2] px-4 py-3.5 shadow-[0_10px_26px_rgba(0,0,0,0.16)] transition-transform hover:-translate-y-0.5 ${isOver ? "ring-2 ring-[#174B50]/40" : ""} ${isDragging ? "opacity-45" : ""}`}
+      className={`n3-light group relative flex flex-col rounded-2xl border border-[#174B50]/15 bg-[#E9F1F2] px-4 py-3.5 shadow-[0_10px_26px_rgba(0,0,0,0.16)] transition-transform hover:-translate-y-0.5 ${isOver ? "ring-2 ring-[#174B50]/40" : ""} ${isDragging ? "opacity-45" : ""}`}
     >
       <Link to="/projects/$id" params={{ id: p.id }} aria-label={`Open ${p.name}`} className="absolute inset-0 z-0 rounded-2xl" />
       <h3 className="relative z-10 truncate text-lg font-semibold leading-tight text-[#174B50]">{p.name}</h3>

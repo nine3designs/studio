@@ -135,16 +135,16 @@ export function StudioShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       {/* Mobile top bar */}
-      <div className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-white/10 bg-sidebar/95 px-3.5 py-2 text-sidebar-foreground backdrop-blur md:hidden">
-        <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="h-8 w-auto max-w-[52vw] object-contain" />
-        <div className="flex items-center gap-1.5">
-          <Button variant="outline" size="icon" onClick={() => setPaletteOpen(true)} className="h-9 w-9 border-sidebar-accent bg-transparent text-sidebar-foreground hover:bg-sidebar-accent">
-            <Search className="h-4 w-4" />
+      <div className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-white/10 bg-sidebar px-4 py-3 text-sidebar-foreground shadow-[0_10px_24px_-18px_rgba(0,0,0,.9)] md:hidden">
+        <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="h-11 w-auto max-w-[50vw] object-contain" />
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="icon" onClick={() => setPaletteOpen(true)} className="h-10 w-10 border-sidebar-accent bg-transparent text-sidebar-foreground hover:bg-sidebar-accent">
+            <Search className="h-[18px] w-[18px]" />
           </Button>
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
-            <Button variant="outline" size="icon" className="h-9 w-9 border-sidebar-accent bg-transparent text-sidebar-foreground hover:bg-sidebar-accent">
-              <Menu className="h-4 w-4" />
+            <Button variant="outline" size="icon" className="h-10 w-10 border-sidebar-accent bg-transparent text-sidebar-foreground hover:bg-sidebar-accent">
+              <Menu className="h-[18px] w-[18px]" />
             </Button>
           </SheetTrigger>
           <SheetContent side="left" className="h-full bg-sidebar text-sidebar-foreground">
@@ -187,14 +187,14 @@ export function StudioShell({ children }: { children: ReactNode }) {
           <Link
             key={to}
             to={to}
-            className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition-colors ${isOn(to) ? "text-[#F5F1E8]" : "text-sidebar-foreground/55"}`}
+            className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[10.5px] font-semibold transition-colors ${isOn(to) ? "text-[#F5F1E8]" : "text-sidebar-foreground/55"}`}
           >
-            <Icon className="h-[18px] w-[18px]" />
+            <Icon className="h-[21px] w-[21px]" />
             <span>{label}</span>
           </Link>
         ))}
-        <button type="button" onClick={() => setMenuOpen(true)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-semibold text-sidebar-foreground/55">
-          <Menu className="h-[18px] w-[18px]" />
+        <button type="button" onClick={() => setMenuOpen(true)} className="flex flex-1 flex-col items-center gap-1 py-2.5 text-[10.5px] font-semibold text-sidebar-foreground/55">
+          <Menu className="h-[21px] w-[21px]" />
           <span>More</span>
         </button>
       </nav>

@@ -243,6 +243,24 @@ const Section = ({ title, id, children }: { title: string; id?: string; children
   <section id={id} className="min-w-0 overflow-hidden rounded-xl border bg-card p-4 md:rounded-md md:p-5"><h2 className="mb-3 font-heading text-base font-semibold leading-snug text-primary-deep md:mb-4 md:text-lg">{title}</h2>{children}</section>
 );
 
+/** Collapsible section: keeps the phone overview short — a title, a one-line
+ *  summary, and the detail folded away until it is tapped. */
+function Fold({ title, summary, children, open: startOpen = true }: { title: string; summary?: ReactNode; children: ReactNode; open?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <section className="min-w-0 overflow-hidden rounded-xl border bg-card md:rounded-md">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full items-center justify-between gap-2 px-3.5 py-3 text-left">
+        <span className="min-w-0 truncate font-heading text-[15px] font-semibold text-primary-deep md:text-base">{title}</span>
+        <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+          {summary}
+          <ChevronDown className={`h-4 w-4 transition-transform ${open ? "" : "-rotate-90"}`} />
+        </span>
+      </button>
+      {open && <div className="px-3.5 pb-3.5">{children}</div>}
+    </section>
+  );
+}
+
 /* ---------------- Standard portal · dark studio shell, menu on the left ---------------- */
 const PORTAL_NAV: { v: string; l: string; icon: Any }[] = [
   { v: "overview", l: "Overview", icon: Home },
@@ -342,6 +360,13 @@ function Overview({
 }) {
   const act = useAct(token);
   const [showAllOnb, setShowAllOnb] = useState(false);
+  const [showAllPr, setShowAllPr] = useState(false);
+  // Live work first so the top of the phone overview is the useful stuff.
+  const ordered = (() => {
+    const rank = (pr: Any) => STAGE_ORDER.indexOf(stageOf(pr, invoices).key);
+    const sorted = [...projects].sort((a, b) => rank(a) - rank(b));
+    return showAllPr ? sorted : sorted.slice(0, 3);
+  })();
   const quoted = projects.filter((pr) => quoteOf(pr, invoices).amount !== null);
   const quoteTotal = quoted.reduce((s, pr) => s + (quoteOf(pr, invoices).amount ?? 0), 0);
   const owedList = invoices.filter((i) => !isQuote(i) && !isSettled(i));
@@ -388,82 +413,90 @@ function Overview({
       </div>
 
       <div className="grid min-w-0 gap-3 md:gap-4 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
-          <Section title="Your projects">
+        <div className="min-w-0 space-y-3 md:space-y-4 lg:col-span-2">
+          <Fold title="Your projects" summary={projects.length ? `${showAllPr ? projects.length : Math.min(3, projects.length)} of ${projects.length}` : undefined}>
             {projects.length === 0 ? (
               <Empty>No projects yet.</Empty>
             ) : (
-              <ul className="space-y-2 md:-mr-1 md:max-h-[19rem] md:overflow-y-auto md:pr-1">
-                {projects.map((pr: Any) => {
-                  const stage = stageOf(pr, invoices);
-                  const pct = projectPct(pr);
-                  const q = quoteOf(pr, invoices);
-                  return (
-                    <li key={pr.id}>
-                      <button
-                        type="button"
-                        onClick={() => openProject(pr.id)}
-                        className="block w-full rounded-xl border border-white/10 bg-white/[0.04] p-3 text-left transition hover:border-white/25 hover:bg-white/[0.08]"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="min-w-0 flex-1 truncate text-sm font-medium text-[#F5F1E8]">{pr.name}</p>
-                          <StageChip stage={stage} />
-                        </div>
-                        <div className="mt-2 flex items-center gap-2">
-                          <Progress value={pct} className="h-1" />
-                          <span className="w-8 shrink-0 text-[11px] text-muted-foreground">{pct}%</span>
-                        </div>
-                        <p className="mt-1 truncate text-[11px] text-muted-foreground">{q.amount !== null ? money(q.amount) : q.rate ? `£${q.rate}/hr` : "Quote on request"}</p>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <ul className="space-y-2">
+                  {ordered.map((pr: Any) => {
+                    const stage = stageOf(pr, invoices);
+                    const pct = projectPct(pr);
+                    const q = quoteOf(pr, invoices);
+                    const amount = q.amount !== null ? money(q.amount) : q.rate ? `£${q.rate}/hr` : "On request";
+                    return (
+                      <li key={pr.id}>
+                        <button
+                          type="button"
+                          onClick={() => openProject(pr.id)}
+                          className="block w-full min-w-0 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-left transition hover:border-white/25 hover:bg-white/[0.08]"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="min-w-0 flex-1 truncate text-sm font-medium text-[#F5F1E8]">{pr.name}</p>
+                            <StageChip stage={stage} />
+                          </div>
+                          <div className="mt-2 flex items-center gap-2">
+                            <Progress value={pct} className="h-1 flex-1" />
+                            <span className="shrink-0 text-[11px] text-muted-foreground">{pct}%</span>
+                            <span className="shrink-0 text-[11px] font-semibold text-[#F5F1E8]" style={figure}>{amount}</span>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {projects.length > 3 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllPr(!showAllPr)}
+                    className="mt-2.5 w-full rounded-full border border-white/12 py-2 text-[11px] font-semibold text-[#B7C2C4] transition hover:bg-white/[0.06] hover:text-[#F5F1E8]"
+                  >
+                    {showAllPr ? "Show fewer" : `Show all ${projects.length} projects`}
+                  </button>
+                )}
+              </>
             )}
-          </Section>
-        </div>
+          </Fold>
 
-        <div className="min-w-0 space-y-3 md:space-y-4">
-          <Section title="Onboarding checklist">
+          <Fold title="Onboarding checklist" open={todo.length > 0} summary={onb.length ? `${onb.length - todo.length}/${onb.length} done` : undefined}>
             {onb.length === 0 ? (
               <Empty>Nothing to do here yet.</Empty>
             ) : (
               <>
-                <div className="mb-3 flex items-center gap-3">
-                  <Progress value={onbPct} className="h-1.5" />
-                  <span className="text-xs text-muted-foreground">{onbPct}%</span>
-                </div>
                 {todo.length === 0 ? (
                   <p className="text-sm text-success">All done · thank you!</p>
                 ) : (
                   <ul className="space-y-2">
-                    {(showAllOnb ? todo : todo.slice(0, 3)).map((i: Any) => (
+                    {(showAllOnb ? todo : todo.slice(0, 2)).map((i: Any) => (
                       <li key={i.id}>
-                        <label className="flex items-start gap-2 text-sm">
+                        <label className="flex items-start gap-2.5 text-sm text-[#F5F1E8]">
                           <input
                             type="checkbox"
-                            className="mt-1 accent-primary"
+                            className="mt-0.5 accent-primary"
                             checked={i.done}
                             onChange={(e) => act({ type: "onboarding", id: i.id, done: e.target.checked })}
                           />
-                          <span>{i.title}</span>
+                          <span className="min-w-0 flex-1">{i.title}</span>
                         </label>
                       </li>
                     ))}
                   </ul>
                 )}
-                {todo.length > 3 && (
-                  <button type="button" onClick={() => setShowAllOnb(!showAllOnb)} className="mt-2 text-xs font-semibold text-[#B7C2C4] hover:text-[#F5F1E8]">
+                {todo.length > 2 && (
+                  <button type="button" onClick={() => setShowAllOnb(!showAllOnb)} className="mt-2 text-[11px] font-semibold text-[#B7C2C4] hover:text-[#F5F1E8]">
                     {showAllOnb ? "Show fewer" : `Show all ${todo.length}`}
                   </button>
                 )}
               </>
             )}
-          </Section>
+          </Fold>
+        </div>
 
+        <div className="min-w-0 space-y-3 md:space-y-4">
           <QuestionnaireCard p={p} token={token} />
 
-          <Section title="Quotes & invoices">
+          <Fold title="Quotes & invoices" summary={owed > 0 ? `${money(owed)} due` : undefined}>
             <div className="space-y-2">
               <button type="button" onClick={() => go("quotes")} className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left transition hover:bg-white/[0.08]">
                 <span className="text-sm text-[#F5F1E8]">Quotes</span>
@@ -480,7 +513,7 @@ function Overview({
                 </span>
               </button>
             </div>
-          </Section>
+          </Fold>
         </div>
       </div>
     </div>
@@ -501,7 +534,7 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
   const openProject = (id: string) => { setMenu(false); setTab("projects"); setOpenId(id); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   return (
-    <div className="portal-mobile mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 pb-24 pt-3 md:flex-row md:gap-8 md:px-6 md:py-8 md:pb-8">
+    <div className="portal-mobile mx-auto flex w-full max-w-6xl flex-col gap-3.5 px-3 pb-24 pt-0 md:flex-row md:gap-8 md:px-6 md:py-8 md:pb-8">
       <aside className="portal-aside hidden w-60 shrink-0 rounded-2xl p-5 md:sticky md:top-8 md:block md:self-start">
         <a href="https://nine3designs.co.uk" target="_blank" rel="noopener" className="block text-center">
           <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="mx-auto h-14 w-auto" />
@@ -518,23 +551,32 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <div className="sticky top-0 z-30 -mx-3 mb-3 flex items-center justify-between gap-2 border-b border-white/10 bg-[#0b2b2e]/95 px-3 py-2 backdrop-blur md:hidden">
-          <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="h-7 w-auto shrink-0" />
+        <div className="sticky top-0 z-30 -mx-3 mb-3 flex items-center justify-between gap-2 border-b border-white/10 bg-[#0b2b2e] px-3 py-2.5 shadow-[0_10px_24px_-18px_rgba(0,0,0,.9)] md:hidden">
+          <a href="https://nine3designs.co.uk" target="_blank" rel="noopener" className="shrink-0">
+            <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="h-10 w-auto" />
+          </a>
           <button
             type="button"
             onClick={() => setMenu(!menu)}
             aria-expanded={menu}
-            className="flex min-w-0 items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-[11px] font-semibold text-[#F5F1E8]"
+            className="flex min-w-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/[0.06] px-3.5 py-2 text-xs font-semibold text-[#F5F1E8]"
           >
-            <Menu className="h-3.5 w-3.5 shrink-0" />
-            <span className="max-w-[7.5rem] truncate">{open ? "Project" : current}</span>
-            <ChevronDown className={`h-3 w-3 shrink-0 transition-transform ${menu ? "rotate-180" : ""}`} />
+            <Menu className="h-4 w-4 shrink-0" />
+            <span className="max-w-[7rem] truncate">{open ? "Project" : current}</span>
+            <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${menu ? "rotate-180" : ""}`} />
           </button>
         </div>
         {menu && (
-          <div className="mb-3 rounded-2xl border border-white/10 bg-[#0d3033] p-2 md:hidden">
-            <PortalNavList tab={open ? "projects" : tab} pending={pending} onPick={go} />
-          </div>
+          <>
+            <div className="fixed inset-0 z-40 bg-black/60 md:hidden" onClick={() => setMenu(false)} aria-hidden="true" />
+            <div
+              className="fixed inset-x-0 z-50 max-h-[72vh] overflow-y-auto rounded-t-3xl border-t border-white/15 bg-[#0d3033] px-3 pt-3 shadow-[0_-24px_60px_-20px_rgba(0,0,0,.8)] md:hidden"
+              style={{ bottom: "calc(3.6rem + env(safe-area-inset-bottom))", paddingBottom: "1rem" }}
+            >
+              <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/25" />
+              <PortalNavList tab={open ? "projects" : tab} pending={pending} onPick={go} />
+            </div>
+          </>
         )}
 
         <div className="portal-fade">
@@ -573,7 +615,7 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
 
       {/* Phone tab bar: the four screens clients check most, then the rest of the menu */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-[#0b2b2e]/97 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-white/10 bg-[#0b2b2e] shadow-[0_-10px_24px_-18px_rgba(0,0,0,.9)] md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         {[
@@ -584,14 +626,14 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
         ].map(({ v, l, icon: Icon }) => {
           const on = !open && tab === v;
           return (
-            <button key={v} type="button" onClick={() => go(v)} className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition-colors ${on ? "text-[#F5F1E8]" : "text-white/50"}`}>
-              <Icon className="h-[18px] w-[18px]" />
+            <button key={v} type="button" onClick={() => go(v)} className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[10.5px] font-semibold transition-colors ${on ? "text-[#F5F1E8]" : "text-white/50"}`}>
+              <Icon className={`h-[21px] w-[21px] ${on ? "" : "opacity-80"}`} />
               <span>{l}</span>
             </button>
           );
         })}
-        <button type="button" onClick={() => setMenu(!menu)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-semibold text-white/50">
-          <Menu className="h-[18px] w-[18px]" />
+        <button type="button" onClick={() => setMenu(!menu)} className={`flex flex-1 flex-col items-center gap-1 py-2.5 text-[10.5px] font-semibold transition-colors ${menu ? "text-[#F5F1E8]" : "text-white/50"}`}>
+          <Menu className="h-[21px] w-[21px]" />
           <span>More</span>
         </button>
       </nav>
