@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, CalendarDays, Check, ChevronDown, Bell, ClipboardList, Download, FileText, Heart, HelpCircle, Image as ImageIcon, Menu, PartyPopper, Upload, X, Home, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, ChevronDown, Bell, ClipboardList, Download, FileText, FolderKanban, Heart, HelpCircle, Image as ImageIcon, Menu, PartyPopper, Receipt, Upload, X, Home, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,9 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, StatusBadge } from "@/components/common";
-import { downloadElementAsPdf } from "@/lib/pdf";
+import { applyFills } from "@/components/DocumentSheet";
+import { downloadElementAsPdf, openElementAsPdf } from "@/lib/pdf";
+import { ProposalDocument } from "@/components/ProposalDocument";
 import { supabase } from "@/integrations/supabase/client";
 import { getPortal, portalAction } from "@/lib/portal.functions";
 import { PMPortal } from "@/components/portal/PMPortal";
@@ -94,8 +96,10 @@ function MobileTabs({ tabs, value, onChange }: { tabs: { v: string; l: string }[
 function Shell({ children, name, tone }: { children: ReactNode; name?: string; tone?: "sports" | "pm" }) {
   const saraHost = typeof window !== "undefined" && /(^|\.)advancedassessmentandsolutions\.co\.uk$/i.test(window.location.hostname);
   const saraBadge = saraHost ? "/branding/sara-logo.png" : null;
+  // No tone = the standard Nine3 client portal: dark studio shell, menu on the left.
+  const studio = !tone;
   return (
-    <div className={`min-h-screen bg-background${tone === "sports" ? " sports" : ""}${tone === "pm" ? " pm" : ""}`}>
+    <div className={`min-h-screen bg-background${studio ? " portal-studio" : ""}${tone === "sports" ? " sports" : ""}${tone === "pm" ? " pm" : ""}`}>
       <style>{`
         .portal-fade { animation: portalFade .45s ease both; }
         @keyframes portalFade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -182,6 +186,10 @@ function Shell({ children, name, tone }: { children: ReactNode; name?: string; t
         }
 
       `}</style>
+      {studio ? (
+        children
+      ) : (
+      <>
       <header className="relative overflow-hidden bg-primary-deep text-primary-foreground" style={{ background: tone === "pm" ? "linear-gradient(135deg,#0d1c34 0%,#1e3050 55%,#2f3844 130%)" : "linear-gradient(135deg,#174B50 0%,#35636A 45%,#B7C2C4 130%)" }}>
         <div className="hero-bg-lines" aria-hidden="true" />
         <div className="relative mx-auto flex max-w-5xl flex-col items-center gap-2.5 px-6 pb-7 pt-9 text-center md:pt-11">
@@ -195,6 +203,8 @@ function Shell({ children, name, tone }: { children: ReactNode; name?: string; t
       <footer className="pb-8 text-center text-xs text-muted-foreground/80">
         {saraHost ? <span>Advanced Assessment &amp; Solutions · Client Portal</span> : <span>Powered by <a href="https://nine3designs.co.uk" target="_blank" rel="noopener" className="hover:text-primary">Nine3 Designs</a> · Your Vision. Our Design.</span>}
       </footer>
+      </>
+      )}
     </div>
   );
 }
@@ -216,71 +226,350 @@ const Section = ({ title, id, children }: { title: string; id?: string; children
   <section id={id} className="rounded-md border bg-card p-5"><h2 className="mb-4 font-heading font-semibold text-primary-deep">{title}</h2>{children}</section>
 );
 
-/* ---------------- Standard portal ---------------- */
+/* ---------------- Standard portal · dark studio shell, menu on the left ---------------- */
+const PORTAL_NAV: { v: string; l: string; icon: Any }[] = [
+  { v: "overview", l: "Overview", icon: Home },
+  { v: "projects", l: "Projects", icon: FolderKanban },
+  { v: "quotes", l: "Quotes", icon: ClipboardList },
+  { v: "proofs", l: "Proofs", icon: ImageIcon },
+  { v: "files", l: "Files", icon: Download },
+  { v: "invoices", l: "Invoices", icon: Receipt },
+  { v: "documents", l: "Proposals & contracts", icon: FileText },
+  { v: "bookcall", l: "Book a call", icon: CalendarDays },
+  { v: "help", l: "Help", icon: HelpCircle },
+];
+
+const num = (v: Any) => (v === null || v === undefined || v === "" ? null : Number(v));
+const isQuote = (i: Any) => String(i?.status ?? "").startsWith("quote");
+const quoteOf = (pr: Any, invoices: Any[]) => {
+  const own = num(pr.quote_amount);
+  const inv = invoices.filter((i) => i.project_id === pr.id && isQuote(i));
+  const invTotal = inv.reduce((s, i) => s + invoiceTotals((i.items ?? []) as LineItem[], i.tax_rate).total, 0);
+  return { amount: own ?? (inv.length ? invTotal : null), invoices: inv };
+};
+
+function PortalNavList({ tab, pending, onPick }: { tab: string; pending: number; onPick: (v: string) => void }) {
+  return (
+    <nav className="portal-nav">
+      {PORTAL_NAV.map(({ v, l, icon: Icon }) => (
+        <button key={v} type="button" data-active={tab === v} onClick={() => onPick(v)}>
+          <Icon />
+          <span className="truncate">{l}{v === "proofs" && pending ? ` (${pending})` : ""}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 function StandardPortal({ p, token }: { p: Any; token: string | null }) {
   const proofs = p.deliverables.filter((d: Any) => d.kind === "proof");
   const pending = proofs.filter((d: Any) => d.status === "pending").length;
   const [tab, setTab] = useState("overview");
+  const [menu, setMenu] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const projects: Any[] = p.projects ?? [];
+  const invoices: Any[] = p.invoices ?? [];
+  const open = openId ? projects.find((pr) => pr.id === openId) ?? null : null;
+  const current = PORTAL_NAV.find((n) => n.v === tab)?.l ?? "Overview";
+  const go = (v: string) => { setMenu(false); setOpenId(null); setTab(v); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const openProject = (id: string) => { setMenu(false); setTab("projects"); setOpenId(id); window.scrollTo({ top: 0, behavior: "smooth" }); };
+
   return (
-    <Tabs value={tab} onValueChange={setTab}>
-      <MobileTabs value={tab} onChange={setTab} tabs={[
-        { v: "overview", l: "Overview" },
-        { v: "projects", l: "Projects" },
-        { v: "proofs", l: `Proofs${pending ? ` (${pending})` : ""}` },
-        { v: "files", l: "Files" },
-        { v: "invoices", l: "Invoices" },
-        { v: "documents", l: "Proposals & contracts" },
-        { v: "bookcall", l: "Book a call" },
-        { v: "help", l: "Help" },
-      ]} />
-      <TabsList className="mb-6 hidden flex-wrap md:flex">
-        <TabsTrigger value="overview">Overview</TabsTrigger>
-        <TabsTrigger value="projects">Projects</TabsTrigger>
-        <TabsTrigger value="proofs">Proofs{pending ? ` (${pending})` : ""}</TabsTrigger>
-        <TabsTrigger value="files">Files</TabsTrigger>
-        <TabsTrigger value="invoices">Invoices</TabsTrigger>
-        <TabsTrigger value="documents">Proposals & contracts</TabsTrigger>
-        <TabsTrigger value="bookcall"><CalendarDays className="h-4 w-4" /> Book a call</TabsTrigger>
-        <TabsTrigger value="help"><HelpCircle className="h-4 w-4" /> Help</TabsTrigger>
-      </TabsList>
-      <TabsContent value="overview" className="grid gap-6 md:grid-cols-2">
-        <div className="md:col-span-2 portal-fade"><CompletionBanner p={p} token={token} /></div>
-        <div className="md:col-span-2 portal-fade"><WhatNew p={p} token={token} /></div>
-        <OnboardingList p={p} token={token} />
-        <QuestionnaireCard p={p} token={token} />
-        <Section title="Your projects">
-          {p.projects.length === 0 ? <Empty>No projects yet.</Empty> : p.projects.map((pr: Any) => {
-            const ms = [...(pr.milestones ?? [])].sort((a: Any, b: Any) => a.position - b.position);
-            const pct = ms.length ? Math.round((ms.filter((m: Any) => m.done).length / ms.length) * 100) : 0;
-            return (
-              <div key={pr.id} className="mb-5 last:mb-0">
-                <div className="flex justify-between gap-2"><p className="font-medium">{pr.name}</p><StatusBadge status={pr.status} /></div>
-                <div className="mt-2 flex items-center gap-3"><Progress value={pct} className="h-1.5" /><span className="text-xs text-muted-foreground">{pct}%</span></div>
-                {(() => { const next = ms.find((m: Any) => !m.done); return next ? <p className="mt-1 text-xs text-muted-foreground">Next: {next.title}{next.due_date ? ` · ${fmtDate(next.due_date)}` : ""}</p> : ms.length ? <p className="mt-1 text-xs text-success">All steps done</p> : null; })()}
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-5 md:flex-row md:gap-8 md:px-6 md:py-8">
+      <aside className="portal-aside hidden w-60 shrink-0 rounded-2xl p-5 md:sticky md:top-8 md:block md:self-start">
+        <a href="https://nine3designs.co.uk" target="_blank" rel="noopener" className="block">
+          <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="h-14 w-auto" />
+        </a>
+        <div className="portal-who mt-4 pb-4">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-white/45">Client portal</p>
+          <p className="mt-1 truncate font-heading text-sm font-semibold text-[#F5F1E8]">{p.client.company || p.client.name}</p>
+          <p className="truncate text-xs text-white/45">{p.client.name}</p>
+        </div>
+        <div className="mt-4">
+          <PortalNavList tab={open ? "projects" : tab} pending={pending} onPick={go} />
+        </div>
+        <p className="mt-6 text-[11px] leading-snug text-white/35">Your Vision. Our Design.</p>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 md:hidden">
+          <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="h-9 w-auto" />
+          <button
+            type="button"
+            onClick={() => setMenu(!menu)}
+            aria-expanded={menu}
+            className="flex items-center gap-2 rounded-full border border-white/15 px-3 py-1.5 text-xs font-semibold text-[#F5F1E8]"
+          >
+            <Menu className="h-4 w-4" />
+            <span className="max-w-[9rem] truncate">{open ? "Project" : current}</span>
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${menu ? "rotate-180" : ""}`} />
+          </button>
+        </div>
+        {menu && (
+          <div className="mb-4 rounded-2xl border border-white/10 bg-[#0d3033] p-2 md:hidden">
+            <PortalNavList tab={open ? "projects" : tab} pending={pending} onPick={go} />
+          </div>
+        )}
+
+        <div className="portal-fade">
+          {open ? (
+            <ProjectDetail project={open} invoices={invoices.filter((i: Any) => i.project_id === open.id)} allInvoices={invoices} onBack={() => setOpenId(null)} />
+          ) : tab === "overview" ? (
+            <div className="grid gap-6 md:grid-cols-2">
+              <div className="md:col-span-2"><CompletionBanner p={p} token={token} /></div>
+              <div className="md:col-span-2"><WhatNew p={p} token={token} /></div>
+              <OnboardingList p={p} token={token} />
+              <QuestionnaireCard p={p} token={token} />
+              <div className="md:col-span-2">
+                <Section title="Your projects">
+                  {projects.length === 0 ? (
+                    <Empty>No projects yet.</Empty>
+                  ) : (
+                    <ul className="space-y-3">
+                      {projects.map((pr: Any) => {
+                        const ms = [...(pr.milestones ?? [])].sort((a: Any, b: Any) => a.position - b.position);
+                        const pct = ms.length ? Math.round((ms.filter((m: Any) => m.done).length / ms.length) * 100) : 0;
+                        const q = quoteOf(pr, invoices);
+                        return (
+                          <li key={pr.id}>
+                            <button
+                              type="button"
+                              onClick={() => openProject(pr.id)}
+                              className="w-full rounded-xl border border-white/10 bg-white/[0.04] p-4 text-left transition hover:border-white/25 hover:bg-white/[0.08]"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="font-medium text-[#F5F1E8]">{pr.name}</p>
+                                <StatusBadge status={pr.status} />
+                              </div>
+                              <div className="mt-2 flex items-center gap-3">
+                                <Progress value={pct} className="h-1.5" />
+                                <span className="text-xs text-muted-foreground">{pct}%</span>
+                              </div>
+                              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                                <span>{q.amount !== null ? `Quoted ${money(q.amount)}` : "Quote on request"}</span>
+                                <span className="inline-flex items-center gap-1 text-[#B7C2C4]">View details <ArrowLeft className="h-3 w-3 rotate-180" /></span>
+                              </div>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </Section>
               </div>
-            );
-          })}
-          {p.projects.length > 0 && <Button size="sm" variant="outline" className="w-full sm:w-auto" onClick={() => { setTab("projects"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>See every step</Button>}
-        </Section>
-      </TabsContent>
-      <TabsContent value="projects" className="portal-fade"><ProjectsPanel p={p} /></TabsContent>
-      <TabsContent value="proofs"><Proofs proofs={proofs} token={token} /></TabsContent>
-      <TabsContent value="files" className="space-y-6">
-        <UploadBox token={token} kind="upload" label="Send us files (brand assets, copy, photos)" />
-        <FavFileGrid p={p} token={token} files={p.deliverables.filter((d: Any) => d.kind !== "proof")} empty="No files yet · your final files will live here." />
-      </TabsContent>
-      <TabsContent value="invoices"><Invoices invoices={p.invoices} /></TabsContent>
-      <TabsContent value="documents"><Documents docs={p.proposals} token={token} /></TabsContent>
-      <TabsContent value="bookcall" className="portal-fade"><BookCall token={token} /></TabsContent>
-      <TabsContent value="help" className="portal-fade"><HelpCentre /></TabsContent>
-    </Tabs>
+            </div>
+          ) : tab === "projects" ? (
+            <ProjectsPanel p={p} onOpen={openProject} />
+          ) : tab === "quotes" ? (
+            <QuotesPanel projects={projects} invoices={invoices} onOpen={openProject} />
+          ) : tab === "proofs" ? (
+            <Proofs proofs={proofs} token={token} />
+          ) : tab === "files" ? (
+            <div className="space-y-6">
+              <UploadBox token={token} kind="upload" label="Send us files (brand assets, copy, photos)" />
+              <FavFileGrid p={p} token={token} files={p.deliverables.filter((d: Any) => d.kind !== "proof")} empty="No files yet · your final files will live here." />
+            </div>
+          ) : tab === "invoices" ? (
+            <Invoices invoices={invoices} />
+          ) : tab === "documents" ? (
+            <Documents docs={p.proposals} token={token} client={p.client} />
+          ) : tab === "bookcall" ? (
+            <BookCall token={token} />
+          ) : (
+            <HelpCentre />
+          )}
+        </div>
+
+        <footer className="mt-10 border-t border-white/10 pt-5 text-center text-xs text-muted-foreground">
+          Powered by{" "}
+          <a href="https://nine3designs.co.uk" target="_blank" rel="noopener" className="text-[#B7C2C4] hover:text-[#F5F1E8]">Nine3 Designs</a>
+          {" "}· Your Vision. Our Design.
+        </footer>
+      </div>
+    </div>
   );
 }
 
-/* ---------------- Projects (client side) ---------------- */
+/* ---------------- One project: quote, description, status, steps, invoices ---------------- */
+function ProjectDetail({ project: pr, invoices, allInvoices, onBack }: { project: Any; invoices: Any[]; allInvoices: Any[]; onBack: () => void }) {
+  const ms = [...(pr.milestones ?? [])].sort((a: Any, b: Any) => a.position - b.position);
+  const done = ms.filter((m: Any) => m.done).length;
+  const pct = ms.length ? Math.round((done / ms.length) * 100) : pr.status === "completed" ? 100 : 0;
+  const next = ms.find((m: Any) => !m.done);
+  const late = !!next?.due_date && String(next.due_date) < todayIso();
+  const q = quoteOf(pr, allInvoices);
+  const deposit = num(pr.deposit_amount);
+  const balance = q.amount !== null && deposit !== null ? q.amount - deposit : null;
+  const quoteStatus = String(pr.quote_status ?? (q.invoices[0]?.status ?? ""));
+  const quoteNote =
+    quoteStatus === "accepted" ? "Quote accepted · thank you, we can get started."
+      : quoteStatus === "sent" ? "Quote sent · waiting for your go ahead."
+        : quoteStatus === "declined" ? "Quote declined."
+          : q.amount !== null ? "Quote in preparation." : "No quote on this one yet.";
+
+  return (
+    <div className="space-y-5">
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-semibold text-[#F5F1E8]/80 transition hover:bg-white/10 hover:text-[#F5F1E8]">
+        <ArrowLeft className="h-3.5 w-3.5" /> All projects
+      </button>
+
+      <Section title={pr.name}>
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={pr.status} />
+          {pr.kind === "discovery" && <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">Design discovery</span>}
+          {pr.due_date && <span className="rounded-full bg-cream px-2 py-0.5 text-xs text-muted-foreground">Target {fmtDate(pr.due_date)}</span>}
+          {ms.length > 0 && <span className="rounded-full bg-cream px-2 py-0.5 text-xs text-muted-foreground">{done} of {ms.length} steps</span>}
+        </div>
+        {pr.description && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{pr.description}</p>}
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <div className="portal-stat"><p>Quoted amount</p><p>{q.amount !== null ? money(q.amount) : "On request"}</p></div>
+          <div className="portal-stat"><p>Deposit{pr.deposit_paid_on ? " · paid" : ""}</p><p>{deposit !== null ? money(deposit) : "—"}</p></div>
+          <div className="portal-stat"><p>Balance</p><p>{balance !== null ? money(balance) : "—"}</p></div>
+        </div>
+        {pr.kind === "discovery" && num(pr.full_project_price) !== null && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Full project price after discovery: <span className="text-[#F5F1E8]">{money(num(pr.full_project_price) as number)}</span>
+            {num(pr.discovery_credit) !== null && <> · discovery fee of {money(num(pr.discovery_credit) as number)} comes off it</>}
+          </p>
+        )}
+        <p className="mt-3 text-sm text-[#B7C2C4]">{quoteNote}{pr.quote_sent_on ? ` · sent ${fmtDate(pr.quote_sent_on)}` : ""}</p>
+        {pr.pricing_notes && <p className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">{pr.pricing_notes}</p>}
+      </Section>
+
+      <Section title="Progress">
+        <div className="flex items-center gap-3">
+          <Progress value={pct} className="h-2" />
+          <span className="w-9 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">{pct}%</span>
+        </div>
+        {next ? (
+          <div className={`mt-4 rounded-xl border px-4 py-3 ${late ? "border-destructive/40 bg-destructive/10" : "bg-white/[0.05]"}`}>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Next step</p>
+            <p className="mt-1 text-sm font-medium text-[#F5F1E8]">{next.title}</p>
+            {next.due_date && <p className={`text-xs ${late ? "text-destructive" : "text-muted-foreground"}`}>{late ? "Was due" : "Due"} {fmtDate(next.due_date)}</p>}
+          </div>
+        ) : ms.length > 0 ? (
+          <p className="mt-4 rounded-xl bg-success/10 px-4 py-3 text-sm text-success">Every step signed off · thank you</p>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">Steps for this project are being mapped out.</p>
+        )}
+        {ms.length > 0 && (
+          <ol className="mt-4">
+            {ms.map((m: Any, i: number) => (
+              <li key={m.id} className="flex items-start gap-3 border-t border-white/10 py-2 first:border-t-0">
+                <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold ${m.done ? "border-success bg-success text-white" : "border-white/25 text-muted-foreground"}`}>
+                  {m.done ? <Check className="h-3 w-3" /> : i + 1}
+                </span>
+                <span className={`min-w-0 flex-1 text-sm ${m.done ? "text-muted-foreground line-through" : ""}`}>{m.title}</span>
+                {m.due_date && <span className="shrink-0 text-xs text-muted-foreground">{fmtDate(m.due_date)}</span>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </Section>
+
+      <Section title="Invoices for this project">
+        {invoices.length === 0 ? (
+          <Empty>Nothing invoiced on this project yet.</Empty>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-white/10">
+            <table className="w-full text-sm">
+              <thead className="text-left text-xs uppercase tracking-wider text-muted-foreground">
+                <tr><th className="p-3">Invoice</th><th className="p-3">Issued</th><th className="p-3">Status</th><th className="p-3 text-right">Total</th></tr>
+              </thead>
+              <tbody>
+                {invoices.map((i: Any) => (
+                  <tr key={i.id} className="border-t border-white/10">
+                    <td className="p-3 font-medium text-[#F5F1E8]">{i.number}</td>
+                    <td className="p-3 text-muted-foreground">{fmtDate(i.issue_date)}</td>
+                    <td className="p-3"><StatusBadge status={effectiveStatus(i)} /></td>
+                    <td className="p-3 text-right text-[#F5F1E8]">{money(invoiceTotals((i.items ?? []) as LineItem[], i.tax_rate).total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
+    </div>
+  );
+}
+
+/* ---------------- Quotes: quoted projects + the quote documents we sent ---------------- */
+function QuotesPanel({ projects, invoices, onOpen }: { projects: Any[]; invoices: Any[]; onOpen: (id: string) => void }) {
+  const quoted = projects.filter((pr: Any) => {
+    const q = quoteOf(pr, invoices);
+    return q.amount !== null || q.invoices.length > 0;
+  });
+  const quoteInvoices = invoices.filter(isQuote);
+  return (
+    <div className="space-y-5">
+      <Section title="Project quotes">
+        {quoted.length === 0 ? (
+          <Empty>
+            <span className="block font-medium text-foreground">No project quotes yet</span>
+            <span className="mt-1 block text-sm">When Natalie prices a project it lands here with the amount, what it covers and the quote status.</span>
+          </Empty>
+        ) : (
+          <ul className="space-y-3">
+            {quoted.map((pr: Any) => {
+              const q = quoteOf(pr, invoices);
+              const deposit = num(pr.deposit_amount);
+              const status = String(pr.quote_status ?? q.invoices[0]?.status ?? "draft");
+              return (
+                <li key={pr.id} className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium text-[#F5F1E8]">{pr.name}</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {pr.quote_sent_on ? `Sent ${fmtDate(pr.quote_sent_on)}` : "Prepared for you"}
+                        {deposit !== null ? ` · ${money(deposit)} deposit` : ""}
+                      </p>
+                    </div>
+                    <span className="text-lg font-semibold text-[#F5F1E8]" style={{ fontFamily: "'Jost', sans-serif" }}>{q.amount !== null ? money(q.amount) : "On request"}</span>
+                  </div>
+                  {pr.description && <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{pr.description}</p>}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <StatusBadge status={status} />
+                    <button type="button" onClick={() => onOpen(pr.id)} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-[#F5F1E8] transition hover:bg-white/20">
+                      View quote & project <ArrowLeft className="h-3 w-3 rotate-180" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Section>
+
+      {quoteInvoices.length > 0 && (
+        <Section title="Quote documents">
+          <ul className="space-y-3">
+            {quoteInvoices.map((i: Any) => (
+              <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-4">
+                <div className="min-w-0">
+                  <p className="font-medium text-[#F5F1E8]">{i.number}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">Issued {fmtDate(i.issue_date)}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <StatusBadge status={i.status} />
+                  <span className="text-base font-semibold text-[#F5F1E8]" style={{ fontFamily: "'Jost', sans-serif" }}>
+                    {money(invoiceTotals((i.items ?? []) as LineItem[], i.tax_rate).total)}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+    </div>
+  );
+}
+
+/* ---------------- Projects ---------------- */
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
-function ProjectsPanel({ p }: { p: Any }) {
+function ProjectsPanel({ p, onOpen }: { p: Any; onOpen: (id: string) => void }) {
   const projects: Any[] = p.projects ?? [];
   if (projects.length === 0) {
     return (
@@ -293,17 +582,19 @@ function ProjectsPanel({ p }: { p: Any }) {
     );
   }
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {projects.map((pr: Any) => {
         const ms = [...(pr.milestones ?? [])].sort((a: Any, b: Any) => a.position - b.position);
         const done = ms.filter((m: Any) => m.done).length;
         const pct = ms.length ? Math.round((done / ms.length) * 100) : pr.status === "completed" ? 100 : 0;
         const next = ms.find((m: Any) => !m.done);
         const late = !!next?.due_date && String(next.due_date) < todayIso();
+        const q = quoteOf(pr, p.invoices ?? []);
         return (
           <Section key={pr.id} title={pr.name}>
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={pr.status} />
+              {q.amount !== null && <span className="rounded-full bg-cream px-2 py-0.5 text-xs text-muted-foreground">Quoted {money(q.amount)}</span>}
               {pr.due_date && <span className="rounded-full bg-cream px-2 py-0.5 text-xs text-muted-foreground">Target {fmtDate(pr.due_date)}</span>}
               {ms.length > 0 && <span className="rounded-full bg-cream px-2 py-0.5 text-xs text-muted-foreground">{done} of {ms.length} steps</span>}
             </div>
@@ -314,33 +605,21 @@ function ProjectsPanel({ p }: { p: Any }) {
             </div>
 
             {next ? (
-              <div className={`mt-4 rounded-md border px-4 py-3 ${late ? "border-destructive/40 bg-destructive/5" : "bg-cream"}`}>
+              <div className={`mt-4 rounded-xl border px-4 py-3 ${late ? "border-destructive/40 bg-destructive/10" : "bg-white/[0.05]"}`}>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Next step</p>
-                <p className="mt-1 text-sm font-medium">{next.title}</p>
+                <p className="mt-1 text-sm font-medium text-[#F5F1E8]">{next.title}</p>
                 {next.due_date && <p className={`text-xs ${late ? "text-destructive" : "text-muted-foreground"}`}>{late ? "Was due" : "Due"} {fmtDate(next.due_date)}</p>}
               </div>
             ) : ms.length > 0 ? (
-              <p className="mt-4 rounded-md bg-success/10 px-4 py-3 text-sm text-success">Every step signed off · thank you</p>
+              <p className="mt-4 rounded-xl bg-success/10 px-4 py-3 text-sm text-success">Every step signed off · thank you</p>
             ) : null}
 
-            {ms.length > 0 && (
-              <ol className="mt-4">
-                {ms.map((m: Any, i: number) => {
-                  const isNext = next?.id === m.id;
-                  return (
-                    <li key={m.id} className="flex items-start gap-3 border-t py-2 first:border-t-0">
-                      <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-semibold ${m.done ? "border-success bg-success text-white" : isNext ? "border-primary text-primary" : "border-muted-foreground/30 text-muted-foreground"}`}>
-                        {m.done ? <Check className="h-3 w-3" /> : i + 1}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={`block text-sm ${m.done ? "text-muted-foreground line-through" : isNext ? "font-medium" : ""}`}>{m.title}</span>
-                      </span>
-                      {m.due_date && <span className="shrink-0 text-xs text-muted-foreground">{fmtDate(m.due_date)}</span>}
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+              <p className="text-xs text-muted-foreground">Quote, status and every step for this project.</p>
+              <button type="button" onClick={() => onOpen(pr.id)} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-[#F5F1E8] transition hover:bg-white/20">
+                View project <ArrowLeft className="h-3 w-3 rotate-180" />
+              </button>
+            </div>
           </Section>
         );
       })}
@@ -522,60 +801,133 @@ function Invoices({ invoices }: { invoices: Any[] }) {
   );
 }
 
-function Documents({ docs, token }: { docs: Any[]; token: string | null }) {
+function Documents({ docs, token, client }: { docs: Any[]; token: string | null; client: Any }) {
   if (docs.length === 0) return <Empty>No proposals or contracts yet.</Empty>;
-  return <div className="space-y-6">{docs.map((d) => <DocCard key={d.id} d={d} token={token} />)}</div>;
+  return <div className="space-y-6">{docs.map((d) => <DocCard key={d.id} d={d} token={token} client={client} />)}</div>;
 }
 
-function DocCard({ d, token }: { d: Any; token: string | null }) {
+// The client sees the same branded sheet Nat sends: ProposalDocument is the component
+// the studio uses to build the PDF, so "View PDF" here is the exact document, not a copy.
+function DocCard({ d, token, client }: { d: Any; token: string | null; client: Any }) {
   const act = useAct(token);
   const [name, setName] = useState("");
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [pdfBusy, setPdfBusy] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState<"" | "view" | "save">("");
   const items = (d.items ?? []) as LineItem[];
   const total = invoiceTotals(items).total;
+  const branded = d.kind === "proposal" || d.kind === "contract";
+  const known: Record<string, string> = {
+    "Client Name": client?.name ?? "",
+    "Business Name": client?.company ?? "",
+    "Business": client?.company ?? "",
+    "Client Business": client?.company ?? "",
+    "Email": client?.email ?? "",
+    "Email Address": client?.email ?? "",
+    "Agreement date": d.created_at ? fmtDate(d.created_at) : "",
+    "Date": d.created_at ? fmtDate(d.created_at) : "",
+  };
+  const body = branded ? applyFills(d.body ?? "", known) : (d.body ?? "");
+  const meta = {
+    kind: d.kind,
+    title: d.title ?? d.name ?? "",
+    clientName: client?.name ?? "",
+    business: client?.company ?? "",
+    email: client?.email ?? "",
+    agreementDate: d.created_at ? fmtDate(d.created_at) : undefined,
+    priceTotal: items.length > 0 ? money(total) : undefined,
+  };
+  const fileName = `Nine3-${d.kind === "contract" ? "Contract" : d.kind === "proposal" ? "Proposal" : "Document"}-${client?.company || client?.name || "client"}`;
+
   return (
-    <div className="rounded-md border bg-card p-6">
-      <div ref={cardRef}>
-      <div className="flex items-start justify-between gap-3"><div><p className="eyebrow capitalize">{d.kind}</p><h3 className="mt-1 font-heading text-xl font-semibold text-primary-deep">{d.title}</h3></div><StatusBadge status={d.status} /></div>
-      {d.body && <p className="mt-4 whitespace-pre-wrap text-sm leading-relaxed">{d.body}</p>}
-      {items.length > 0 && (
-        <table className="mt-4 w-full text-sm"><tbody>
-          {items.map((i, k) => <tr key={k} className="border-t"><td className="py-2">{i.description}</td><td className="py-2 text-right text-muted-foreground">{i.quantity} × {money(i.rate)}</td><td className="py-2 text-right">{money(i.quantity * i.rate)}</td></tr>)}
-          <tr className="border-t font-semibold"><td className="py-2" colSpan={2}>Total</td><td className="py-2 text-right">{money(total)}</td></tr>
-        </tbody></table>
-      )}
+    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 md:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="eyebrow capitalize">{d.kind}</p>
+          <h3 className="mt-1 font-heading text-lg font-semibold text-primary-deep">{d.title}</h3>
+          {d.created_at && <p className="mt-0.5 text-xs text-muted-foreground">Sent {fmtDate(d.created_at)}</p>}
+        </div>
+        <StatusBadge status={d.status} />
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t pt-4">
+
+      <div className="mt-4 overflow-hidden rounded-xl">
+        {branded ? (
+          <ProposalDocument ref={sheetRef} meta={meta} body={body} />
+        ) : (
+          <div ref={sheetRef} className="doc-sheet print-area bg-white px-6 py-6 text-[#131717]">
+            <h2 className="text-lg font-semibold">{d.title}</h2>
+            <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{body}</p>
+          </div>
+        )}
+      </div>
+
+      {items.length > 0 && (
+        <table className="mt-4 w-full text-sm">
+          <tbody>
+            {items.map((i, k) => (
+              <tr key={k} className="border-t border-white/10">
+                <td className="py-2">{i.description}</td>
+                <td className="py-2 text-right text-muted-foreground">{i.quantity} × {money(i.rate)}</td>
+                <td className="py-2 text-right">{money(i.quantity * i.rate)}</td>
+              </tr>
+            ))}
+            <tr className="border-t border-white/10 font-semibold"><td className="py-2" colSpan={2}>Total</td><td className="py-2 text-right">{money(total)}</td></tr>
+          </tbody>
+        </table>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
+        <Button
+          size="sm"
+          disabled={busy !== ""}
+          onClick={async () => {
+            if (!sheetRef.current) return;
+            const tab = window.open("about:blank", "_blank");
+            setBusy("view");
+            try {
+              await openElementAsPdf(sheetRef.current, fileName, { widthPx: 820, win: tab });
+            } catch {
+              tab?.close();
+              toast.error("The PDF could not be opened · you can still read it here.");
+            }
+            setBusy("");
+          }}
+        >
+          <FileText className="h-4 w-4" /> {busy === "view" ? "Preparing…" : "View as PDF"}
+        </Button>
         <Button
           size="sm"
           variant="outline"
-          disabled={pdfBusy}
+          disabled={busy !== ""}
           onClick={async () => {
-            if (!cardRef.current) return;
-            setPdfBusy(true);
+            if (!sheetRef.current) return;
+            setBusy("save");
             try {
-              await downloadElementAsPdf(cardRef.current, `Nine3-${d.title ?? "document"}`, { widthPx: 820 });
+              await downloadElementAsPdf(sheetRef.current, fileName, { widthPx: 820 });
             } catch {
-              toast.error("The PDF could not be made · you can still read it all here.");
+              toast.error("The PDF could not be made · you can still read it here.");
             }
-            setPdfBusy(false);
+            setBusy("");
           }}
         >
-          <Download className="h-4 w-4" /> {pdfBusy ? "Preparing…" : "Download PDF"}
+          <Download className="h-4 w-4" /> {busy === "save" ? "Preparing…" : "Download"}
         </Button>
-        <p className="text-xs text-muted-foreground">Keep a copy for your records.</p>
+        <p className="text-xs text-muted-foreground">This is the exact document we sent you · keep a copy for your records.</p>
       </div>
-      {d.status === "accepted" ? <p className="mt-4 text-sm text-success">Accepted by {d.accepted_name} on {fmtDate(d.accepted_at)}</p> : (d.kind === "proposal" || d.kind === "contract") && d.status === "sent" && (
-        <div className="mt-5 flex flex-wrap items-end gap-2 border-t pt-4">
-          <div className="flex-1 space-y-1"><p className="text-xs text-muted-foreground">Type your full name to accept and sign</p><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" /></div>
+
+      {d.status === "accepted" ? (
+        <p className="mt-4 text-sm text-success">Accepted by {d.accepted_name} on {fmtDate(d.accepted_at)}</p>
+      ) : (d.kind === "proposal" || d.kind === "contract") && d.status === "sent" ? (
+        <div className="mt-5 flex flex-wrap items-end gap-2 border-t border-white/10 pt-4">
+          <div className="flex-1 space-y-1">
+            <p className="text-xs text-muted-foreground">Type your full name to accept and sign</p>
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" />
+          </div>
           <Button onClick={() => act({ type: "accept", id: d.id, name }, "Accepted, thank you!")}>Accept & sign</Button>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
-
 /* ---------------- Player photo albums ---------------- */
 function playerName(title: string): string {
   const m = title.match(/^(.*?)\s+sponsored by/i);

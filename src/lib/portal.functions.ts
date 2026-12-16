@@ -102,9 +102,9 @@ export const getPortal = createServerFn({ method: "POST" })
     const skip = Promise.resolve({ data: [] as Any[] });
     const [onb, projects, files, invoices, proposals, fixtures, tasks, activity, board, time] = await Promise.all([
       isStandard ? admin.from("onboarding_items").select("*").eq("client_id", cid).order("position") : skip,
-      isStandard ? admin.from("projects").select("id, name, description, status, due_date, milestones(id, title, due_date, done, position)").eq("client_id", cid).order("created_at", { ascending: false }) : skip,
+      isStandard ? admin.from("projects").select("id, name, description, status, due_date, kind, quote_amount, quote_status, quote_sent_on, deposit_amount, deposit_paid_on, full_project_price, discovery_credit, pricing_notes, milestones(id, title, due_date, done, position)").eq("client_id", cid).order("created_at", { ascending: false }) : skip,
       isPm ? skip : admin.from("deliverables").select("*").eq("client_id", cid).order("created_at", { ascending: false }),
-      isSports ? skip : admin.from("invoices").select("id, number, issue_date, due_date, status, items, tax_rate, paid_at").eq("client_id", cid).neq("status", "draft").order("issue_date", { ascending: false }),
+      isSports ? skip : admin.from("invoices").select("id, number, issue_date, due_date, status, items, tax_rate, paid_at, project_id").eq("client_id", cid).neq("status", "draft").order("issue_date", { ascending: false }),
       isStandard ? admin.from("proposals").select("id, kind, title, body, items, status, accepted_name, accepted_at, created_at").eq("client_id", cid).neq("status", "draft").order("created_at", { ascending: false }) : skip,
       isSports ? admin.from("sports_fixtures").select("*").eq("client_id", cid).order("match_date") : skip,
       isSports ? admin.from("tasks").select("id, title, notes, status, priority, due_date").eq("client_id", cid).order("created_at") : skip,
@@ -134,7 +134,7 @@ export const getPortal = createServerFn({ method: "POST" })
       return { ...fx, graphics: normalizeGraphics(graphics) };
     });
     return {
-      client: { id: cid, name: client.name, company: client.company, portal_type: client.portal_type, home_kit: client.home_kit, away_kit: client.away_kit, monthly_fee: client.monthly_fee, notes: client.notes, portal_prefs: (client as Any).portal_prefs ?? null },
+      client: { id: cid, name: client.name, company: client.company, email: (client as Any).email ?? null, portal_type: client.portal_type, home_kit: client.home_kit, away_kit: client.away_kit, monthly_fee: client.monthly_fee, notes: client.notes, portal_prefs: (client as Any).portal_prefs ?? null },
       onboarding: onb.data ?? [],
       projects: projects.data ?? [],
       deliverables,
