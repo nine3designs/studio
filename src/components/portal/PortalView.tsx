@@ -10,7 +10,8 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, StatusBadge } from "@/components/common";
-import { applyFills } from "@/components/DocumentSheet";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { applyFills, Blocks, parseBlocks } from "@/components/DocumentSheet";
 import { downloadElementAsPdf, openElementAsPdf } from "@/lib/pdf";
 import { ProposalDocument } from "@/components/ProposalDocument";
 import { supabase } from "@/integrations/supabase/client";
@@ -248,6 +249,52 @@ const quoteOf = (pr: Any, invoices: Any[]) => {
   return { amount: own ?? (inv.length ? invTotal : null), invoices: inv };
 };
 
+
+/* ---------------- Status stages, colour coded ---------------- */
+type Stage = { key: string; label: string; fg: string; bg: string; ring: string };
+
+const STAGES: Record<string, Stage> = {
+  active: { key: "active", label: "Active", fg: "#CFE5E7", bg: "rgba(23,75,80,.42)", ring: "rgba(141,165,167,.35)" },
+  designing: { key: "designing", label: "Designing", fg: "#BFE3E6", bg: "rgba(47,124,131,.3)", ring: "rgba(47,124,131,.5)" },
+  concepts: { key: "concepts", label: "Concepts ready", fg: "#E9E2D2", bg: "rgba(141,165,167,.22)", ring: "rgba(179,194,196,.4)" },
+  awaiting: { key: "awaiting", label: "Awaiting payment", fg: "#F2B0A8", bg: "rgba(168,65,58,.24)", ring: "rgba(168,65,58,.45)" },
+  hold: { key: "hold", label: "On hold", fg: "#EBCB84", bg: "rgba(138,107,32,.26)", ring: "rgba(138,107,32,.45)" },
+  completed: { key: "completed", label: "Completed", fg: "#A6DEC2", bg: "rgba(46,107,82,.26)", ring: "rgba(46,107,82,.45)" },
+};
+
+const STAGE_ORDER = ["designing", "concepts", "active", "awaiting", "hold", "completed"];
+
+const projectPct = (pr: Any) => {
+  const ms: Any[] = pr.milestones ?? [];
+  if (!ms.length) return pr.status === "completed" ? 100 : 0;
+  return Math.round((ms.filter((m) => m.done).length / ms.length) * 100);
+};
+
+const isSettled = (i: Any) => ["paid", "void", "cancelled", "written_off"].includes(String(effectiveStatus(i)));
+
+const unpaidOn = (pr: Any, invoices: Any[]) =>
+  invoices
+    .filter((i) => i.project_id === pr.id && !isQuote(i) && !isSettled(i))
+    .reduce((s, i) => s + invoiceTotals((i.items ?? []) as LineItem[], i.tax_rate).total, 0);
+
+const stageOf = (pr: Any, invoices: Any[]): Stage => {
+  const ms: Any[] = pr.milestones ?? [];
+  if (pr.status === "completed") return STAGES.completed;
+  if (unpaidOn(pr, invoices) > 0) return STAGES.awaiting;
+  if (pr.status === "on_hold") return STAGES.hold;
+  if (ms.length && ms.every((m) => m.done)) return STAGES.concepts;
+  if (projectPct(pr) > 0) return STAGES.designing;
+  return STAGES.active;
+};
+
+const StageChip = ({ stage }: { stage: Stage }) => (
+  <span
+    className="whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em]"
+    style={{ background: stage.bg, color: stage.fg, boxShadow: `inset 0 0 0 1px ${stage.ring}` }}
+  >
+    {stage.label}
+  </span>
+);
 function PortalNavList({ tab, pending, onPick }: { tab: string; pending: number; onPick: (v: string) => void }) {
   return (
     <nav className="portal-nav">
@@ -258,6 +305,169 @@ function PortalNavList({ tab, pending, onPick }: { tab: string; pending: number;
         </button>
       ))}
     </nav>
+  );
+}
+
+/* ---------------- Overview: one screen dashboard, no long scroll ---------------- */
+function Overview({
+  p,
+  token,
+  projects,
+  invoices,
+  go,
+  openProject,
+}: {
+  p: Any;
+  token: string | null;
+  projects: Any[];
+  invoices: Any[];
+  go: (v: string) => void;
+  openProject: (id: string) => void;
+}) {
+  const act = useAct(token);
+  const [showAllOnb, setShowAllOnb] = useState(false);
+  const quoted = projects.filter((pr) => quoteOf(pr, invoices).amount !== null);
+  const quoteTotal = quoted.reduce((s, pr) => s + (quoteOf(pr, invoices).amount ?? 0), 0);
+  const owedList = invoices.filter((i) => !isQuote(i) && !isSettled(i));
+  const owed = owedList.reduce((s, i) => s + invoiceTotals((i.items ?? []) as LineItem[], i.tax_rate).total, 0);
+  const overall = projects.length ? Math.round(projects.reduce((s, pr) => s + projectPct(pr), 0) / projects.length) : 0;
+  const onb: Any[] = p.onboarding ?? [];
+  const todo = onb.filter((i: Any) => !i.done);
+  const onbPct = onb.length ? Math.round(((onb.length - todo.length) / onb.length) * 100) : 0;
+  const tile = "rounded-2xl border border-white/10 bg-white/[0.05] p-4 text-left transition hover:border-white/20 hover:bg-white/[0.08]";
+  const tileLabel = "text-[10px] font-semibold uppercase tracking-[0.22em] text-white/45";
+  const figure = { fontFamily: "'Jost', sans-serif" } as const;
+
+  return (
+    <div className="space-y-4">
+      <CompletionBanner p={p} token={token} />
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <button type="button" onClick={() => go("projects")} className={tile}>
+          <p className={tileLabel}>Projects</p>
+          <p className="mt-1 text-2xl font-semibold text-[#F5F1E8]" style={figure}>{projects.length}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            {projects.filter((pr) => stageOf(pr, invoices).key === "completed").length} complete ·{" "}
+            {projects.filter((pr) => stageOf(pr, invoices).key === "hold").length} on hold
+          </p>
+        </button>
+
+        <button type="button" onClick={() => go("quotes")} className={tile}>
+          <p className={tileLabel}>Quotes</p>
+          <p className="mt-1 text-2xl font-semibold text-[#F5F1E8]" style={figure}>{quoted.length || "·"}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{quoted.length ? money(quoteTotal) : "Nothing quoted yet"}</p>
+        </button>
+
+        <button type="button" onClick={() => go("invoices")} className={tile}>
+          <p className={tileLabel}>Invoices</p>
+          <p className="mt-1 text-2xl font-semibold text-[#F5F1E8]" style={figure}>{invoices.length || "·"}</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">{owed > 0 ? `${money(owed)} outstanding` : "Nothing outstanding"}</p>
+        </button>
+
+        <div className={tile}>
+          <p className={tileLabel}>Overall progress</p>
+          <p className="mt-1 text-2xl font-semibold text-[#F5F1E8]" style={figure}>{overall}%</p>
+          <Progress value={overall} className="mt-2 h-1.5" />
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <Section title="Your projects">
+            {projects.length === 0 ? (
+              <Empty>No projects yet.</Empty>
+            ) : (
+              <ul className="-mr-1 max-h-[19rem] space-y-2 overflow-y-auto pr-1">
+                {projects.map((pr: Any) => {
+                  const stage = stageOf(pr, invoices);
+                  const pct = projectPct(pr);
+                  const q = quoteOf(pr, invoices);
+                  return (
+                    <li key={pr.id}>
+                      <button
+                        type="button"
+                        onClick={() => openProject(pr.id)}
+                        className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-left transition hover:border-white/25 hover:bg-white/[0.08]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-[#F5F1E8]">{pr.name}</p>
+                          <div className="mt-1.5 flex items-center gap-2">
+                            <Progress value={pct} className="h-1" />
+                            <span className="w-9 shrink-0 text-[11px] text-muted-foreground">{pct}%</span>
+                          </div>
+                          <p className="mt-1 truncate text-[11px] text-muted-foreground">{q.amount !== null ? money(q.amount) : "Quote on request"}</p>
+                        </div>
+                        <StageChip stage={stage} />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Section>
+        </div>
+
+        <div className="space-y-4">
+          <Section title="Onboarding checklist">
+            {onb.length === 0 ? (
+              <Empty>Nothing to do here yet.</Empty>
+            ) : (
+              <>
+                <div className="mb-3 flex items-center gap-3">
+                  <Progress value={onbPct} className="h-1.5" />
+                  <span className="text-xs text-muted-foreground">{onbPct}%</span>
+                </div>
+                {todo.length === 0 ? (
+                  <p className="text-sm text-success">All done · thank you!</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {(showAllOnb ? todo : todo.slice(0, 3)).map((i: Any) => (
+                      <li key={i.id}>
+                        <label className="flex items-start gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            className="mt-1 accent-primary"
+                            checked={i.done}
+                            onChange={(e) => act({ type: "onboarding", id: i.id, done: e.target.checked })}
+                          />
+                          <span>{i.title}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {todo.length > 3 && (
+                  <button type="button" onClick={() => setShowAllOnb(!showAllOnb)} className="mt-2 text-xs font-semibold text-[#B7C2C4] hover:text-[#F5F1E8]">
+                    {showAllOnb ? "Show fewer" : `Show all ${todo.length}`}
+                  </button>
+                )}
+              </>
+            )}
+          </Section>
+
+          <QuestionnaireCard p={p} token={token} />
+
+          <Section title="Quotes & invoices">
+            <div className="space-y-2">
+              <button type="button" onClick={() => go("quotes")} className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left transition hover:bg-white/[0.08]">
+                <span className="text-sm text-[#F5F1E8]">Quotes</span>
+                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                  {quoted.length ? `${quoted.length} · ${money(quoteTotal)}` : "None yet"}
+                  <ArrowLeft className="h-3 w-3 rotate-180" />
+                </span>
+              </button>
+              <button type="button" onClick={() => go("invoices")} className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left transition hover:bg-white/[0.08]">
+                <span className="text-sm text-[#F5F1E8]">Invoices</span>
+                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                  {invoices.length ? `${invoices.length} · ${money(owed)} due` : "None yet"}
+                  <ArrowLeft className="h-3 w-3 rotate-180" />
+                </span>
+              </button>
+            </div>
+          </Section>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -277,10 +487,10 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-5 md:flex-row md:gap-8 md:px-6 md:py-8">
       <aside className="portal-aside hidden w-60 shrink-0 rounded-2xl p-5 md:sticky md:top-8 md:block md:self-start">
-        <a href="https://nine3designs.co.uk" target="_blank" rel="noopener" className="block">
-          <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="h-14 w-auto" />
+        <a href="https://nine3designs.co.uk" target="_blank" rel="noopener" className="block text-center">
+          <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="mx-auto h-14 w-auto" />
         </a>
-        <div className="portal-who mt-4 pb-4">
+        <div className="portal-who mt-4 pb-4 text-center">
           <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-white/45">Client portal</p>
           <p className="mt-1 truncate font-heading text-sm font-semibold text-[#F5F1E8]">{p.client.company || p.client.name}</p>
           <p className="truncate text-xs text-white/45">{p.client.name}</p>
@@ -315,49 +525,7 @@ function StandardPortal({ p, token }: { p: Any; token: string | null }) {
           {open ? (
             <ProjectDetail project={open} invoices={invoices.filter((i: Any) => i.project_id === open.id)} allInvoices={invoices} onBack={() => setOpenId(null)} />
           ) : tab === "overview" ? (
-            <div className="grid gap-6 md:grid-cols-2">
-              <div className="md:col-span-2"><CompletionBanner p={p} token={token} /></div>
-              <div className="md:col-span-2"><WhatNew p={p} token={token} /></div>
-              <OnboardingList p={p} token={token} />
-              <QuestionnaireCard p={p} token={token} />
-              <div className="md:col-span-2">
-                <Section title="Your projects">
-                  {projects.length === 0 ? (
-                    <Empty>No projects yet.</Empty>
-                  ) : (
-                    <ul className="space-y-3">
-                      {projects.map((pr: Any) => {
-                        const ms = [...(pr.milestones ?? [])].sort((a: Any, b: Any) => a.position - b.position);
-                        const pct = ms.length ? Math.round((ms.filter((m: Any) => m.done).length / ms.length) * 100) : 0;
-                        const q = quoteOf(pr, invoices);
-                        return (
-                          <li key={pr.id}>
-                            <button
-                              type="button"
-                              onClick={() => openProject(pr.id)}
-                              className="w-full rounded-xl border border-white/10 bg-white/[0.04] p-4 text-left transition hover:border-white/25 hover:bg-white/[0.08]"
-                            >
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="font-medium text-[#F5F1E8]">{pr.name}</p>
-                                <StatusBadge status={pr.status} />
-                              </div>
-                              <div className="mt-2 flex items-center gap-3">
-                                <Progress value={pct} className="h-1.5" />
-                                <span className="text-xs text-muted-foreground">{pct}%</span>
-                              </div>
-                              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                                <span>{q.amount !== null ? `Quoted ${money(q.amount)}` : "Quote on request"}</span>
-                                <span className="inline-flex items-center gap-1 text-[#B7C2C4]">View details <ArrowLeft className="h-3 w-3 rotate-180" /></span>
-                              </div>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </Section>
-              </div>
-            </div>
+            <Overview p={p} token={token} projects={projects} invoices={invoices} go={go} openProject={openProject} />
           ) : tab === "projects" ? (
             <ProjectsPanel p={p} onOpen={openProject} />
           ) : tab === "quotes" ? (
@@ -571,60 +739,84 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 
 function ProjectsPanel({ p, onOpen }: { p: Any; onOpen: (id: string) => void }) {
   const projects: Any[] = p.projects ?? [];
-  if (projects.length === 0) {
-    return (
-      <Section title="Your projects">
-        <Empty>
-          <span className="block font-medium text-foreground">Nothing kicked off just yet</span>
-          <span className="mt-1 block text-sm">As soon as we start, every step and date will live here so you always know where things are.</span>
-        </Empty>
-      </Section>
-    );
-  }
+  const invoices: Any[] = p.invoices ?? [];
+  const [shut, setShut] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) setShut({ completed: true, hold: true, awaiting: true });
+  }, []);
+  if (projects.length === 0) return <Empty>No projects yet.</Empty>;
+  const groups = STAGE_ORDER.map((k) => ({
+    stage: STAGES[k],
+    items: projects.filter((pr: Any) => stageOf(pr, invoices).key === k),
+  })).filter((g) => g.items.length > 0);
+
   return (
-    <div className="space-y-4">
-      {projects.map((pr: Any) => {
-        const ms = [...(pr.milestones ?? [])].sort((a: Any, b: Any) => a.position - b.position);
-        const done = ms.filter((m: Any) => m.done).length;
-        const pct = ms.length ? Math.round((done / ms.length) * 100) : pr.status === "completed" ? 100 : 0;
-        const next = ms.find((m: Any) => !m.done);
-        const late = !!next?.due_date && String(next.due_date) < todayIso();
-        const q = quoteOf(pr, p.invoices ?? []);
+    <div className="space-y-6">
+      <p className="text-xs text-muted-foreground">Grouped by where each project is up to. Tap a heading to fold it away, or swipe through the tiles on your phone.</p>
+      {groups.map((g) => {
+        const closed = shut[g.stage.key] ?? false;
         return (
-          <Section key={pr.id} title={pr.name}>
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge status={pr.status} />
-              {q.amount !== null && <span className="rounded-full bg-cream px-2 py-0.5 text-xs text-muted-foreground">Quoted {money(q.amount)}</span>}
-              {pr.due_date && <span className="rounded-full bg-cream px-2 py-0.5 text-xs text-muted-foreground">Target {fmtDate(pr.due_date)}</span>}
-              {ms.length > 0 && <span className="rounded-full bg-cream px-2 py-0.5 text-xs text-muted-foreground">{done} of {ms.length} steps</span>}
-            </div>
-            {pr.description && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{pr.description}</p>}
-            <div className="mt-4 flex items-center gap-3">
-              <Progress value={pct} className="h-2" />
-              <span className="w-9 shrink-0 text-right text-xs font-medium tabular-nums text-muted-foreground">{pct}%</span>
-            </div>
-
-            {next ? (
-              <div className={`mt-4 rounded-xl border px-4 py-3 ${late ? "border-destructive/40 bg-destructive/10" : "bg-white/[0.05]"}`}>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Next step</p>
-                <p className="mt-1 text-sm font-medium text-[#F5F1E8]">{next.title}</p>
-                {next.due_date && <p className={`text-xs ${late ? "text-destructive" : "text-muted-foreground"}`}>{late ? "Was due" : "Due"} {fmtDate(next.due_date)}</p>}
+          <section key={g.stage.key}>
+            <button
+              type="button"
+              onClick={() => setShut({ ...shut, [g.stage.key]: !closed })}
+              aria-expanded={!closed}
+              className="mb-3 flex w-full items-center justify-between gap-3 rounded-xl px-1 py-1 text-left transition hover:bg-white/[0.04]"
+            >
+              <span className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full" style={{ background: g.stage.fg }} />
+                <span className="text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ color: g.stage.fg }}>{g.stage.label}</span>
+                <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] text-white/60">{g.items.length}</span>
+              </span>
+              <ChevronDown className={`h-4 w-4 text-white/50 transition-transform ${closed ? "-rotate-90" : ""}`} />
+            </button>
+            {!closed && (
+              <div className="-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
+                {g.items.map((pr: Any) => (
+                  <ProjectTile key={pr.id} pr={pr} invoices={invoices} onOpen={onOpen} />
+                ))}
               </div>
-            ) : ms.length > 0 ? (
-              <p className="mt-4 rounded-xl bg-success/10 px-4 py-3 text-sm text-success">Every step signed off · thank you</p>
-            ) : null}
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
-              <p className="text-xs text-muted-foreground">Quote, status and every step for this project.</p>
-              <button type="button" onClick={() => onOpen(pr.id)} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-[#F5F1E8] transition hover:bg-white/20">
-                View project <ArrowLeft className="h-3 w-3 rotate-180" />
-              </button>
-            </div>
-          </Section>
+            )}
+          </section>
         );
       })}
       <p className="pb-2 text-center text-xs text-muted-foreground">Questions about a date or a step? Book a call from the menu and we will talk it through.</p>
     </div>
+  );
+}
+
+function ProjectTile({ pr, invoices, onOpen }: { pr: Any; invoices: Any[]; onOpen: (id: string) => void }) {
+  const stage = stageOf(pr, invoices);
+  const pct = projectPct(pr);
+  const q = quoteOf(pr, invoices);
+  const ms: Any[] = [...(pr.milestones ?? [])].sort((a: Any, b: Any) => a.position - b.position);
+  const next = ms.find((m: Any) => !m.done) ?? null;
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(pr.id)}
+      className="group flex w-[17rem] min-w-[17rem] snap-start flex-col rounded-2xl border border-white/10 bg-white/[0.05] p-4 text-left transition hover:border-white/25 hover:bg-white/[0.09] sm:w-auto sm:min-w-0"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <p className="line-clamp-2 text-sm font-semibold text-[#F5F1E8]">{pr.name}</p>
+        <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 -rotate-90 text-white/35 transition group-hover:text-white/70" />
+      </div>
+      <div className="mt-2"><StageChip stage={stage} /></div>
+      <div className="mt-3 flex items-center gap-2">
+        <Progress value={pct} className="h-1.5" />
+        <span className="w-9 shrink-0 text-[11px] text-muted-foreground">{pct}%</span>
+      </div>
+      <p className="mt-2 text-sm font-semibold text-[#F5F1E8]" style={{ fontFamily: "'Jost', sans-serif" }}>{q.amount !== null ? money(q.amount) : "Quote on request"}</p>
+      <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">
+        {next
+          ? `Next: ${next.title}${next.due_date ? ` · ${fmtDate(next.due_date)}` : ""}`
+          : pr.due_date
+            ? `Due ${fmtDate(pr.due_date)}`
+            : ms.length
+              ? "Every step signed off"
+              : "Waiting on the next step"}
+      </p>
+    </button>
   );
 }
 
@@ -801,21 +993,8 @@ function Invoices({ invoices }: { invoices: Any[] }) {
   );
 }
 
-function Documents({ docs, token, client }: { docs: Any[]; token: string | null; client: Any }) {
-  if (docs.length === 0) return <Empty>No proposals or contracts yet.</Empty>;
-  return <div className="space-y-6">{docs.map((d) => <DocCard key={d.id} d={d} token={token} client={client} />)}</div>;
-}
-
-// The client sees the same branded sheet Nat sends: ProposalDocument is the component
-// the studio uses to build the PDF, so "View PDF" here is the exact document, not a copy.
-function DocCard({ d, token, client }: { d: Any; token: string | null; client: Any }) {
-  const act = useAct(token);
-  const [name, setName] = useState("");
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const [busy, setBusy] = useState<"" | "view" | "save">("");
-  const items = (d.items ?? []) as LineItem[];
-  const total = invoiceTotals(items).total;
-  const branded = d.kind === "proposal" || d.kind === "contract";
+/* ---------------- Documents: header row, open in a viewer, sign online ---------------- */
+function docBody(d: Any, client: Any) {
   const known: Record<string, string> = {
     "Client Name": client?.name ?? "",
     "Business Name": client?.company ?? "",
@@ -826,105 +1005,238 @@ function DocCard({ d, token, client }: { d: Any; token: string | null; client: A
     "Agreement date": d.created_at ? fmtDate(d.created_at) : "",
     "Date": d.created_at ? fmtDate(d.created_at) : "",
   };
-  const body = branded ? applyFills(d.body ?? "", known) : (d.body ?? "");
-  const meta = {
-    kind: d.kind,
-    title: d.title ?? d.name ?? "",
-    clientName: client?.name ?? "",
-    business: client?.company ?? "",
-    email: client?.email ?? "",
-    agreementDate: d.created_at ? fmtDate(d.created_at) : undefined,
-    priceTotal: items.length > 0 ? money(total) : undefined,
-  };
+  return applyFills(d.body ?? "", known);
+}
+
+function DocSheet({ d, client, innerRef }: { d: Any; client: Any; innerRef: Any }) {
+  const items = (d.items ?? []) as LineItem[];
+  const total = invoiceTotals(items).total;
+  const body = docBody(d, client);
+  if (d.kind === "proposal" || d.kind === "contract") {
+    const meta = {
+      kind: d.kind,
+      title: d.title ?? d.name ?? "",
+      clientName: client?.name ?? "",
+      business: client?.company ?? "",
+      email: client?.email ?? "",
+      agreementDate: d.created_at ? fmtDate(d.created_at) : undefined,
+      priceTotal: items.length > 0 ? money(total) : undefined,
+    };
+    return <ProposalDocument ref={innerRef} meta={meta} body={body} signatureUrl={d.accepted_signature ?? undefined} />;
+  }
+  return (
+    <div ref={innerRef} className="doc-sheet print-area mx-auto w-full max-w-[820px] bg-white px-8 py-8" style={{ color: "#131717" }}>
+      <h1 className="doc-h2 text-center text-[22px] font-bold" style={{ color: "#174B50" }}>{d.title ?? d.name}</h1>
+      <div className="doc-body mt-4"><Blocks blocks={parseBlocks(body)} /></div>
+      <p className="mt-6 text-center text-[11px] text-[#131717]/70">Nine3 Designs · hello@nine3designs.co.uk</p>
+    </div>
+  );
+}
+
+function Documents({ docs, token, client }: { docs: Any[]; token: string | null; client: Any }) {
+  const [view, setView] = useState<{ id: string; download: boolean } | null>(null);
+  const current = view ? docs.find((d: Any) => d.id === view.id) ?? null : null;
+  if (docs.length === 0) return <Empty>No proposals or contracts yet.</Empty>;
+  return (
+    <>
+      <div className="space-y-2">
+        {docs.map((d: Any) => (
+          <DocRow
+            key={d.id}
+            d={d}
+            onView={() => setView({ id: d.id, download: false })}
+            onDownload={() => setView({ id: d.id, download: true })}
+          />
+        ))}
+      </div>
+      <Dialog open={!!current} onOpenChange={(v) => { if (!v) setView(null); }}>
+        <DialogContent className="w-[96vw] max-w-4xl gap-0 overflow-hidden border-white/10 bg-[#0f3438] p-0 text-[#F5F1E8]">
+          {current && (
+            <DocViewer d={current} client={client} token={token} autoDownload={!!view?.download} onClose={() => setView(null)} />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function DocRow({ d, onView, onDownload }: { d: Any; onView: () => void; onDownload: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+      <div className="min-w-0">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/40">{d.kind}</p>
+        <p className="truncate font-heading text-sm font-semibold text-[#F5F1E8]">{d.title}</p>
+        <p className="text-[11px] text-muted-foreground">
+          {d.created_at ? `Sent ${fmtDate(d.created_at)}` : ""}
+          {d.status === "accepted" && d.accepted_name ? ` · signed by ${d.accepted_name}` : ""}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge status={d.status} />
+        <Button size="sm" variant="outline" onClick={onView}><FileText className="h-4 w-4" /> View</Button>
+        <Button size="sm" onClick={onDownload}><Download className="h-4 w-4" /> Download</Button>
+      </div>
+    </div>
+  );
+}
+
+function DocViewer({ d, client, token, autoDownload, onClose }: { d: Any; client: Any; token: string | null; autoDownload: boolean; onClose: () => void }) {
+  const act = useAct(token);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState<"" | "view" | "save">("");
+  const [name, setName] = useState(String(d.accepted_name ?? ""));
+  const [sig, setSig] = useState("");
+  const [agree, setAgree] = useState(false);
+  const [signing, setSigning] = useState(false);
   const fileName = `Nine3-${d.kind === "contract" ? "Contract" : d.kind === "proposal" ? "Proposal" : "Document"}-${client?.company || client?.name || "client"}`;
+  const canSign = (d.kind === "proposal" || d.kind === "contract") && d.status === "sent";
+
+  const viewPdf = async () => {
+    if (!sheetRef.current) return;
+    const tab = window.open("about:blank", "_blank");
+    setBusy("view");
+    try {
+      await openElementAsPdf(sheetRef.current, fileName, { widthPx: 820, win: tab });
+    } catch {
+      tab?.close();
+      toast.error("The PDF could not be opened · try Download instead.");
+    }
+    setBusy("");
+  };
+  const savePdf = async () => {
+    if (!sheetRef.current) return;
+    setBusy("save");
+    try {
+      await downloadElementAsPdf(sheetRef.current, fileName, { widthPx: 820 });
+    } catch {
+      toast.error("The PDF could not be made · please try again.");
+    }
+    setBusy("");
+  };
+
+  useEffect(() => {
+    if (autoDownload && sheetRef.current) void savePdf();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 md:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="flex max-h-[92vh] flex-col">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 px-4 py-3">
         <div className="min-w-0">
-          <p className="eyebrow capitalize">{d.kind}</p>
-          <h3 className="mt-1 font-heading text-lg font-semibold text-primary-deep">{d.title}</h3>
-          {d.created_at && <p className="mt-0.5 text-xs text-muted-foreground">Sent {fmtDate(d.created_at)}</p>}
+          <DialogTitle className="truncate font-heading text-base font-semibold text-[#F5F1E8]">{d.title}</DialogTitle>
+          <p className="text-[11px] text-white/45">{d.kind}{d.created_at ? ` · sent ${fmtDate(d.created_at)}` : ""}</p>
         </div>
-        <StatusBadge status={d.status} />
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="outline" disabled={busy !== ""} onClick={viewPdf}>
+            <FileText className="h-4 w-4" /> {busy === "view" ? "Opening…" : "View PDF"}
+          </Button>
+          <Button size="sm" disabled={busy !== ""} onClick={savePdf}>
+            <Download className="h-4 w-4" /> {busy === "save" ? "Preparing…" : "Download"}
+          </Button>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full border border-white/15 p-2 text-white/70 transition hover:bg-white/10 hover:text-white">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
       </div>
 
-      <div className="mt-4 overflow-hidden rounded-xl">
-        {branded ? (
-          <ProposalDocument ref={sheetRef} meta={meta} body={body} />
-        ) : (
-          <div ref={sheetRef} className="doc-sheet print-area bg-white px-6 py-6 text-[#131717]">
-            <h2 className="text-lg font-semibold">{d.title}</h2>
-            <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed">{body}</p>
-          </div>
-        )}
-      </div>
-
-      {items.length > 0 && (
-        <table className="mt-4 w-full text-sm">
-          <tbody>
-            {items.map((i, k) => (
-              <tr key={k} className="border-t border-white/10">
-                <td className="py-2">{i.description}</td>
-                <td className="py-2 text-right text-muted-foreground">{i.quantity} × {money(i.rate)}</td>
-                <td className="py-2 text-right">{money(i.quantity * i.rate)}</td>
-              </tr>
-            ))}
-            <tr className="border-t border-white/10 font-semibold"><td className="py-2" colSpan={2}>Total</td><td className="py-2 text-right">{money(total)}</td></tr>
-          </tbody>
-        </table>
-      )}
-
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/10 pt-4">
-        <Button
-          size="sm"
-          disabled={busy !== ""}
-          onClick={async () => {
-            if (!sheetRef.current) return;
-            const tab = window.open("about:blank", "_blank");
-            setBusy("view");
-            try {
-              await openElementAsPdf(sheetRef.current, fileName, { widthPx: 820, win: tab });
-            } catch {
-              tab?.close();
-              toast.error("The PDF could not be opened · you can still read it here.");
-            }
-            setBusy("");
-          }}
-        >
-          <FileText className="h-4 w-4" /> {busy === "view" ? "Preparing…" : "View as PDF"}
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy !== ""}
-          onClick={async () => {
-            if (!sheetRef.current) return;
-            setBusy("save");
-            try {
-              await downloadElementAsPdf(sheetRef.current, fileName, { widthPx: 820 });
-            } catch {
-              toast.error("The PDF could not be made · you can still read it here.");
-            }
-            setBusy("");
-          }}
-        >
-          <Download className="h-4 w-4" /> {busy === "save" ? "Preparing…" : "Download"}
-        </Button>
-        <p className="text-xs text-muted-foreground">This is the exact document we sent you · keep a copy for your records.</p>
+      <div className="flex-1 overflow-y-auto bg-[#0a2427] p-3 md:p-5">
+        <DocSheet d={d} client={client} innerRef={sheetRef} />
       </div>
 
       {d.status === "accepted" ? (
-        <p className="mt-4 text-sm text-success">Accepted by {d.accepted_name} on {fmtDate(d.accepted_at)}</p>
-      ) : (d.kind === "proposal" || d.kind === "contract") && d.status === "sent" ? (
-        <div className="mt-5 flex flex-wrap items-end gap-2 border-t border-white/10 pt-4">
-          <div className="flex-1 space-y-1">
-            <p className="text-xs text-muted-foreground">Type your full name to accept and sign</p>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" />
+        <p className="border-t border-white/10 px-4 py-3 text-xs text-success">
+          Signed by {d.accepted_name} on {fmtDate(d.accepted_at)}
+        </p>
+      ) : canSign ? (
+        <div className="border-t border-white/10 px-4 py-3">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-white/45">Sign online</p>
+          <div className="mt-2 grid gap-3 md:grid-cols-[1fr_1.1fr]">
+            <div className="space-y-2">
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Full name" />
+              <label className="flex items-start gap-2 text-[11px] leading-snug text-muted-foreground">
+                <input type="checkbox" className="mt-0.5 accent-primary" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+                <span>I agree to this {d.kind === "contract" ? "contract" : "proposal"} and confirm my electronic signature is legally binding.</span>
+              </label>
+            </div>
+            <div>
+              <SignaturePad onChange={setSig} />
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] text-muted-foreground">Sign in the box with your finger, mouse or stylus.</p>
+                <Button
+                  size="sm"
+                  disabled={signing || !name.trim() || !agree || !sig}
+                  onClick={async () => {
+                    setSigning(true);
+                    await act({ type: "accept", id: d.id, name, signature: sig }, "Signed, thank you!");
+                    setSigning(false);
+                  }}
+                >
+                  {signing ? "Signing…" : "Sign & accept"}
+                </Button>
+              </div>
+            </div>
           </div>
-          <Button onClick={() => act({ type: "accept", id: d.id, name }, "Accepted, thank you!")}>Accept & sign</Button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function SignaturePad({ onChange }: { onChange: (v: string) => void }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  const drawing = useRef(false);
+  const pt = (e: Any) => {
+    const c = ref.current as HTMLCanvasElement;
+    const r = c.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * (c.width / r.width), y: (e.clientY - r.top) * (c.height / r.height) };
+  };
+  const start = (e: Any) => {
+    e.preventDefault();
+    const g = ref.current?.getContext("2d");
+    if (!g) return;
+    drawing.current = true;
+    const p = pt(e);
+    g.beginPath();
+    g.moveTo(p.x, p.y);
+    g.lineWidth = 2.5;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.strokeStyle = "#174B50";
+  };
+  const move = (e: Any) => {
+    if (!drawing.current) return;
+    const g = ref.current?.getContext("2d");
+    if (!g) return;
+    const p = pt(e);
+    g.lineTo(p.x, p.y);
+    g.stroke();
+  };
+  const end = () => {
+    if (!drawing.current) return;
+    drawing.current = false;
+    const c = ref.current;
+    if (c) onChange(c.toDataURL("image/png"));
+  };
+  const clear = () => {
+    const c = ref.current;
+    const g = c?.getContext("2d");
+    if (!c || !g) return;
+    g.clearRect(0, 0, c.width, c.height);
+    onChange("");
+  };
+  return (
+    <div>
+      <canvas
+        ref={ref}
+        width={640}
+        height={180}
+        onPointerDown={start}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerLeave={end}
+        className="h-[110px] w-full touch-none rounded-xl bg-white"
+      />
+      <button type="button" onClick={clear} className="mt-1 text-[11px] font-semibold text-[#B7C2C4] hover:text-[#F5F1E8]">Clear signature</button>
     </div>
   );
 }

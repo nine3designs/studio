@@ -55,8 +55,7 @@ function InvoiceEditor() {
       toast.success("PDF saved to your downloads");
     } catch (err) {
       console.error(err);
-      toast.error("Couldn't build the PDF · opening print instead");
-      window.print();
+      toast.error("Couldn't build the PDF · please try again");
     } finally {
       setPdfBusy(false);
     }

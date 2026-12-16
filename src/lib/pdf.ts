@@ -165,6 +165,7 @@ function buildPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: str
   };
   const search = Math.round(slicePx * 0.07);
   let y = 0;
+  let page = 0;
   while (y < canvas.height) {
     let h = Math.min(slicePx, canvas.height - y);
     // pull the page break back to the nearest blank line so no text is cut in half
