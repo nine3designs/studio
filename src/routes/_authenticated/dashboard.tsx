@@ -48,14 +48,27 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 });
 
 /** Reference-style stat card: icon chip top-left, big number, label, quiet hint. */
-function Stat({ label, value, icon: Icon, to, hint, tint = "#B7C2C4", className = "" }: { label: string; value: any; icon: any; to?: string; hint?: string; tint?: string; className?: string }) {
+function Stat({ label, value, icon: Icon, to, hint, tint = "#B7C2C4", className = "", wide = false }: { label: string; value: any; icon: any; to?: string; hint?: string; tint?: string; className?: string; wide?: boolean }) {
   const inner = (
-    <>
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl" style={{ background: `${tint}22`, color: tint }}><Icon className="h-4 w-4 sm:h-5 sm:w-5" /></span>
-      <span className="mt-3 block truncate font-heading text-xl font-bold tabular-nums tracking-tight text-[#F5F1E8] sm:mt-6 sm:text-3xl md:text-4xl">{value}</span>
-      <span className="mt-0.5 block text-[11px] font-medium leading-tight text-[#F5F1E8]/65 sm:mt-1.5 sm:text-sm">{label}</span>
-      {hint && <span className="mt-0.5 block text-[10px] leading-tight text-[#F5F1E8]/58 sm:text-[11px]">{hint}</span>}
-    </>
+    wide ? (
+      <span className="flex items-center gap-3.5">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl" style={{ background: `${tint}22`, color: tint }}><Icon className="h-5 w-5" /></span>
+        <span className="min-w-0">
+          <span className="flex items-baseline gap-2">
+            <span className="font-heading text-2xl font-bold tabular-nums tracking-tight text-[#F5F1E8] sm:text-3xl">{value}</span>
+            <span className="truncate text-sm font-medium text-[#F5F1E8]/70">{label}</span>
+          </span>
+          {hint && <span className="mt-0.5 block truncate text-xs leading-tight text-[#F5F1E8]/58 sm:text-[11px]">{hint}</span>}
+        </span>
+      </span>
+    ) : (
+      <>
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl sm:h-12 sm:w-12 sm:rounded-2xl" style={{ background: `${tint}22`, color: tint }}><Icon className="h-5 w-5" /></span>
+        <span className="mt-3 block truncate font-heading text-2xl font-bold tabular-nums tracking-tight text-[#F5F1E8] sm:mt-6 sm:text-3xl md:text-4xl">{value}</span>
+        <span className="mt-1 block text-[13px] font-medium leading-tight text-[#F5F1E8]/70 sm:mt-1.5 sm:text-sm">{label}</span>
+        {hint && <span className="mt-1 block text-xs leading-snug text-[#F5F1E8]/58 sm:text-[11px]">{hint}</span>}
+      </>
+    )
   );
   const cls = `group relative block min-w-0 rounded-2xl border border-white/10 bg-white/[0.06] p-3.5 backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/[0.09] sm:rounded-3xl sm:p-6 ${className}`;
   return to ? <Link to={to as never} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>;
@@ -122,15 +135,15 @@ function Dashboard() {
           <p className="mt-1 text-[11px] text-[#F5F1E8]/70 sm:mt-1.5 sm:text-sm">Welcome back · {now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <Link to="/tasks" className="rounded-full border border-white/12 bg-white/[0.07] px-3 py-1.5 text-[11px] font-semibold text-[#F5F1E8]/85 transition-colors hover:bg-white/[0.12] hover:text-[#F5F1E8] sm:px-4 sm:py-2 sm:text-sm">All tasks</Link>
-          <button type="button" onClick={signOut} className="rounded-full border border-white/12 bg-white/[0.07] px-3 py-1.5 text-[11px] font-semibold text-[#F5F1E8]/85 transition-colors hover:bg-white/[0.12] hover:text-[#F5F1E8] sm:px-4 sm:py-2 sm:text-sm">Sign out</button>
+          <Link to="/tasks" className="rounded-full border border-white/12 bg-white/[0.07] px-3.5 py-2 text-xs font-semibold text-[#F5F1E8]/90 transition-colors hover:bg-white/[0.12] hover:text-[#F5F1E8] sm:px-4 sm:py-2 sm:text-sm">All tasks</Link>
+          <button type="button" onClick={signOut} className="rounded-full border border-white/12 bg-white/[0.07] px-3.5 py-2 text-xs font-semibold text-[#F5F1E8]/90 transition-colors hover:bg-white/[0.12] hover:text-[#F5F1E8] sm:px-4 sm:py-2 sm:text-sm">Sign out</button>
         </div>
       </header>
 
       <div className="relative mb-3 grid grid-cols-2 gap-2.5 sm:mb-4 sm:gap-4 lg:grid-cols-3">
         <Stat label="Active projects" value={active.length} icon={FolderKanban} to="/projects" hint={`${projects.length} total`} />
         <Stat label="Outstanding" value={money(outstanding)} icon={Receipt} to="/invoices" hint={`${money(paidThisMonth)} paid this month`} tint="#E8B25C" />
-        <Stat label="Active clients" value={clients.filter((c) => c.status === "active").length} icon={Users} to="/clients" hint={`${clients.length} on the books`} className="col-span-2 lg:col-span-1" />
+        <Stat wide label="Active clients" value={clients.filter((c) => c.status === "active").length} icon={Users} to="/clients" hint={`${clients.length} on the books`} className="col-span-2 lg:col-span-1" />
       </div>
 
       <div className="relative grid gap-3 sm:gap-4 lg:grid-cols-3">
@@ -147,11 +160,11 @@ function Dashboard() {
               {showProjects.map((p) => (
                 <li key={p.id} className="rounded-xl border border-white/[0.07] bg-white/[0.04] px-4 py-3 transition-colors hover:border-white/15 hover:bg-white/[0.07]">
                   <div className="flex items-start justify-between gap-2">
-                    <Link to="/projects/$id" params={{ id: p.id }} className="min-w-0 truncate text-sm font-semibold text-[#F5F1E8] underline-offset-4 hover:underline">{p.name}</Link>
-                    <StatusBadge status={p.status} />
+                    <Link to="/projects/$id" params={{ id: p.id }} className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-[#F5F1E8] underline-offset-4 hover:underline">{p.name}</Link>
+                    <span className="shrink-0"><StatusBadge status={p.status} /></span>
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#F5F1E8]/62">
-                    <span className="rounded-full border border-white/10 bg-white/[0.05] px-2 py-0.5 font-medium text-[#F5F1E8]/60">{p.clients?.name ?? "No client"}</span>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-[#F5F1E8]/62">
+                    <span className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 font-medium text-[#F5F1E8]/65">{p.clients?.name ?? "No client"}</span>
                     {p.due_date && <span>Due {fmtDate(p.due_date)}</span>}
                   </div>
                 </li>
@@ -168,7 +181,7 @@ function Dashboard() {
           </div>
           <div className="mb-3 flex w-full rounded-full border border-white/10 bg-white/[0.05] p-1">
             {[["upcoming", `Upcoming (${pending.filter((t) => !(t.due_date && t.due_date < today)).length})`], ["overdue", `Overdue (${overdue.length})`], ["completed", "Completed"]].map(([v, l]) => (
-              <button key={v as string} type="button" onClick={() => setTlTab(v as string)} className={`flex-1 whitespace-nowrap rounded-full px-1.5 py-1.5 text-[10px] font-semibold transition ${tlTab === v ? "bg-[#123E42] text-[#F5F1E8] shadow-sm" : "text-[#F5F1E8]/70 hover:text-[#F5F1E8]"}`}>{l}</button>
+              <button key={v as string} type="button" onClick={() => setTlTab(v as string)} className={`flex-1 whitespace-nowrap rounded-full px-2 py-2 text-[11.5px] font-semibold transition sm:py-1.5 sm:text-xs ${tlTab === v ? "bg-[#123E42] text-[#F5F1E8] shadow-sm" : "text-[#F5F1E8]/70 hover:text-[#F5F1E8]"}`}>{l}</button>
             ))}
           </div>
           {tlRows.length === 0 ? (

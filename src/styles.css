@@ -1256,3 +1256,19 @@ body:has(.portal-studio) [data-sonner-toast] {
   .portal-studio button, .portal-studio a { -webkit-tap-highlight-color: transparent; }
   .portal-studio input[type="checkbox"] { height: 1.15rem; width: 1.15rem; }
 }
+
+/* Phone legibility pass: Nat found the studio's smallest labels hard to read
+   on a phone. Nudge the micro sizes up a step below 768px only. */
+@media (max-width: 767px) {
+  .studio-main .text-\[10px\],
+  .studio-main .text-\[10\.5px\],
+  .studio-main .text-\[11px\] {
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+  }
+  .studio-main .text-xs { font-size: 13px !important; line-height: 1.45 !important; }
+  .studio-main .text-\[9px\],
+  .studio-main .text-\[8px\] { font-size: 11px !important; }
+  .studio-main .text-sm { font-size: 14.5px !important; }
+  .studio-main .eyebrow { font-size: 11.5px !important; letter-spacing: 0.08em !important; }
+}
