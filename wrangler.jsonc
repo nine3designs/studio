@@ -18,6 +18,7 @@
   },
   "vars": {
     "SUPABASE_URL": "https://arakmsikdjguhyqtqbsm.supabase.co",
-    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_gzvw3Zf8VhfoLV0xzIzuPA_Q07tu8cp"
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_gzvw3Zf8VhfoLV0xzIzuPA_Q07tu8cp",
+    "RESEND_FROM": "Nine3 Designs <hello@nine3designs.co.uk>"
   }
 }
