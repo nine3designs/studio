@@ -139,7 +139,7 @@ function Projects() {
         )}
       </FormDialog>
       {shown.length === 0 ? <Empty>No projects here.</Empty> : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((p, i) => (
             <ProjectCard
               key={p.id}
@@ -191,69 +191,43 @@ function ProjectCard({
   onDelete: () => void;
   onDuplicate: () => void;
 }) {
-  const saveM = useSave("milestones");
-  const removeM = useRemove("milestones");
-  const [title, setTitle] = useState("");
-  const [due, setDue] = useState("");
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const ms = [...(p.milestones ?? [])].sort((a: any, b: any) => a.position - b.position);
-  const pct = ms.length ? Math.round((ms.filter((m) => m.done).length / ms.length) * 100) : 0;
-
+  const price = Number(p.quote_amount ?? p.budget ?? 0);
+  const msCount = (p.milestones ?? []).length;
   return (
     <div
       onDragOver={(e) => { e.preventDefault(); onDragEnter(); }}
       onDrop={(e) => { e.preventDefault(); onDrop(); }}
-      className={`rounded-md border bg-card p-5 transition-colors ${isOver ? "border-primary/60 bg-primary/5" : ""} ${isDragging ? "opacity-45" : ""}`}
+      className={`group relative flex aspect-square flex-col overflow-hidden rounded-2xl border bg-card p-4 transition-colors ${isOver ? "border-primary/60 bg-primary/5" : ""} ${isDragging ? "opacity-45" : ""}`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-2">
-          <span className="mt-1 flex flex-col items-center gap-0.5">
-            <button
-              type="button"
-              title="Drag to reorder"
-              draggable
-              onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; onDragStart(); }}
-              onDragEnd={onDragEnd}
-              className="hidden cursor-grab text-muted-foreground hover:text-primary md:block"
-            >
-              <GripVertical className="h-4 w-4" />
-            </button>
-            <button type="button" title="Move up" onClick={onMoveUp} className="text-muted-foreground hover:text-primary md:hidden"><ChevronUp className="h-4 w-4" /></button>
-            <button type="button" title="Move down" onClick={onMoveDown} className="text-muted-foreground hover:text-primary md:hidden"><ChevronDown className="h-4 w-4" /></button>
-          </span>
-          <div className="min-w-0">
-          <p className="eyebrow">{p.clients?.name ?? "Internal"}</p>
-          <h3 className="mt-1 text-lg font-medium text-primary-deep">
-            <Link to="/projects/$id" params={{ id: p.id }} className="underline-offset-4 hover:underline">{p.name}</Link>
-          </h3>
-          <p className="text-xs text-muted-foreground">Due {fmtDate(p.due_date)}{p.budget ? ` · ${money(p.budget)}` : ""}</p>
-          </div>
+      <Link to="/projects/$id" params={{ id: p.id }} aria-label={`Open ${p.name}`} className="absolute inset-0 z-0" />
+      <h3 className="relative z-10 line-clamp-2 text-base font-semibold leading-snug text-primary-deep">{p.name}</h3>
+      <dl className="relative z-10 mt-3 space-y-1.5 text-xs">
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-muted-foreground">Client</dt>
+          <dd className="min-w-0 truncate font-medium text-foreground">{p.clients?.name ?? "Internal"}</dd>
         </div>
-        <div className="flex items-center gap-2"><StatusBadge status={p.status} />
-          <Link to="/projects/$id" params={{ id: p.id }} className="rounded-full border border-white/12 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground hover:text-primary">Open</Link>
-          <button title="Duplicate project" onClick={onDuplicate} className="text-muted-foreground hover:text-primary"><Copy className="h-4 w-4" /></button>
-          <button onClick={onEdit} className="text-muted-foreground hover:text-primary"><Pencil className="h-4 w-4" /></button>
-          <button onClick={onDelete} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-muted-foreground">Status</dt>
+          <dd className="font-medium capitalize text-foreground">{String(p.status ?? "active").replace("_", " ")}</dd>
         </div>
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-muted-foreground">Due</dt>
+          <dd className="font-medium text-foreground">{p.due_date ? fmtDate(p.due_date) : "—"}</dd>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <dt className="text-muted-foreground">Price</dt>
+          <dd className={`font-heading text-sm font-bold tabular-nums ${price ? "text-primary-deep" : "text-muted-foreground"}`}>{price ? money(price) : "No quote yet"}</dd>
+        </div>
+      </dl>
+      <div className="relative z-10 mt-auto flex items-center gap-1 pt-3 text-muted-foreground opacity-70 transition-opacity group-hover:opacity-100">
+        <button type="button" title="Drag to reorder" draggable onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; onDragStart(); }} onDragEnd={onDragEnd} className="hidden cursor-grab hover:text-primary md:block"><GripVertical className="h-4 w-4" /></button>
+        <button type="button" title="Move up" onClick={onMoveUp} className="hover:text-primary md:hidden"><ChevronUp className="h-4 w-4" /></button>
+        <button type="button" title="Move down" onClick={onMoveDown} className="hover:text-primary md:hidden"><ChevronDown className="h-4 w-4" /></button>
+        <span className="ml-auto text-[11px] font-medium">{msCount ? `${msCount} milestone${msCount === 1 ? "" : "s"}` : ""}</span>
+        <button type="button" title="Duplicate project" onClick={onDuplicate} className="hover:text-primary"><Copy className="h-3.5 w-3.5" /></button>
+        <button type="button" title="Edit project" onClick={onEdit} className="hover:text-primary"><Pencil className="h-3.5 w-3.5" /></button>
+        <button type="button" title="Delete project" onClick={onDelete} className="hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
       </div>
-      {p.description && <p className="mt-3 text-sm text-muted-foreground">{p.description}</p>}
-      <div className="mt-4 flex items-center gap-3"><Progress value={pct} className="h-1.5" /><span className="text-xs text-muted-foreground">{pct}%</span></div>
-      <ul className="mt-3 space-y-1.5">
-        {ms.map((m) => (
-          <li key={m.id} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="accent-primary" checked={m.done} onChange={(e) => saveM.mutate({ id: m.id, done: e.target.checked })} />
-            <span className={m.done ? "text-muted-foreground line-through" : ""}>{m.title}</span>
-            <span className="ml-auto text-xs text-muted-foreground">{m.due_date ? fmtDate(m.due_date) : ""}</span>
-            <button onClick={() => removeM.mutate(m.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
-          </li>
-        ))}
-      </ul>
-      <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (!title) return; saveM.mutate({ project_id: p.id, title, due_date: due || null, position: ms.length }); setTitle(""); setDue(""); }}>
-        <Input placeholder="Add milestone" value={title} onChange={(e) => setTitle(e.target.value)} className="h-8" />
-        <Input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="h-8 w-40" />
-        <Button size="sm" type="submit">Add</Button>
-      </form>
     </div>
   );
 }
-
