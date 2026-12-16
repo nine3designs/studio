@@ -65,8 +65,6 @@ function Dashboard() {
   const projects = useRows("projects", { select: "*, clients(name)" }).data ?? [];
   const invoices = useRows("invoices").data ?? [];
   const tasks = useRows("tasks", { select: "*, projects(name)", order: "due_date", asc: true }).data ?? [];
-  const activity = useRows("activity_log", { select: "*, clients(name)" }).data ?? [];
-
   const clients = useRows("clients").data ?? [];
   const fixtures = useRows("sports_fixtures", { order: "match_date", asc: true }).data ?? [];
   const taskSave = useSave("tasks");
@@ -258,22 +256,6 @@ function Dashboard() {
         </div>
       </div>
 
-      <section className="relative mt-4 rounded-3xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="font-heading text-lg font-semibold text-[#F5F1E8]">Recent activity</h2>
-          <span className="text-[11px] uppercase tracking-widest text-[#F5F1E8]/58">Latest</span>
-        </div>
-        {activity.length === 0 ? <p className="py-6 text-center text-sm text-[#F5F1E8]/62">No activity yet.</p> : (
-          <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {activity.slice(0, 6).map((a) => (
-              <li key={a.id} className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.04] px-3 py-2.5 text-sm">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#B7C2C4]" />
-                <span className="min-w-0"><span className="font-medium text-[#F5F1E8]">{a.clients?.name ?? "Studio"}</span> <span className="text-[#F5F1E8]/70">{a.message}</span></span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
       {fxOpen && <MatchdayDialog f={fxOpen} client={nextClient ?? clients.find((c) => c.id === fxOpen.client_id)} save={fxSave} onClose={() => setFxOpen(null)} />}
 
       <style>{`
