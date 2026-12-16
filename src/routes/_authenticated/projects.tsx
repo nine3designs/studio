@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useState } from "react";
 import { Copy, LayoutTemplate, Pencil, Plus, Trash2 } from "lucide-react";
@@ -127,10 +127,13 @@ function ProjectCard({ p, onEdit, onDelete, onDuplicate }: { p: any; onEdit: () 
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="eyebrow">{p.clients?.name ?? "Internal"}</p>
-          <h3 className="mt-1 text-lg font-medium text-primary-deep">{p.name}</h3>
+          <h3 className="mt-1 text-lg font-medium text-primary-deep">
+            <Link to="/projects/$id" params={{ id: p.id }} className="underline-offset-4 hover:underline">{p.name}</Link>
+          </h3>
           <p className="text-xs text-muted-foreground">Due {fmtDate(p.due_date)}{p.budget ? ` · ${money(p.budget)}` : ""}</p>
         </div>
         <div className="flex items-center gap-2"><StatusBadge status={p.status} />
+          <Link to="/projects/$id" params={{ id: p.id }} className="rounded-full border border-white/12 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground hover:text-primary">Open</Link>
           <button title="Duplicate project" onClick={onDuplicate} className="text-muted-foreground hover:text-primary"><Copy className="h-4 w-4" /></button>
           <button onClick={onEdit} className="text-muted-foreground hover:text-primary"><Pencil className="h-4 w-4" /></button>
           <button onClick={onDelete} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>

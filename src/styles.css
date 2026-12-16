@@ -439,9 +439,21 @@ body:has(.studio-main) { background-color: #272b2b; }
 .studio-main .hover\:bg-primary-deep:hover { background-color: #123e42 !important; }
 
 /* tabs */
-.studio-main [role="tablist"] { background-color: rgba(255, 255, 255, 0.05) !important; border-color: var(--n3-line) !important; }
-.studio-main [role="tab"][data-state="active"] { background-color: rgba(255, 255, 255, 0.14) !important; color: #f5f1e8 !important; }
-.studio-main [role="tab"] { color: var(--n3-muted); }
+/* Active tab is a porcelain chip with petrol ink · cream ink on a light chip
+   (the old bg-background chip) was unreadable on the client page. */
+.studio-main [role="tablist"] {
+  background-color: rgba(255, 255, 255, 0.07) !important;
+  border-color: var(--n3-line) !important;
+  gap: 2px;
+}
+.studio-main [role="tab"][data-state="active"] {
+  background-color: #f5f1e8 !important;
+  color: #174b50 !important;
+  font-weight: 600 !important;
+  box-shadow: 0 8px 20px -14px rgba(0, 0, 0, 0.9);
+}
+.studio-main [role="tab"] { color: rgba(245, 241, 232, 0.68) !important; }
+.studio-main [role="tab"]:hover { color: #f5f1e8 !important; }
 
 /* progress + misc */
 .studio-main .zd-progress { background-color: rgba(255, 255, 255, 0.12); }
