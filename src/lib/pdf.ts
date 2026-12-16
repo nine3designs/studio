@@ -117,7 +117,7 @@ function safeName(name: string) {
 }
 
 /** Build a multi-page A4 PDF from a rendered canvas. */
-function buildPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: string) {
+function buildPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: string, single = false) {
   const PAGE_W = 210;
   const PAGE_H = 297;
   const pdf = new JsPdf({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
@@ -128,7 +128,7 @@ function buildPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: str
   // Only a whisker of overflow gets nudged onto a single sheet. Anything
   // longer paginates at full size, so contracts land on two properly spaced
   // A4 pages instead of being shrunk to fit one.
-  if (aspect <= a4 * 1.06) {
+  if (single || aspect <= a4 * 1.06) {
     const drawW = aspect <= a4 ? PAGE_W : PAGE_H / aspect;
     const drawH = aspect <= a4 ? aspect * PAGE_W : PAGE_H;
     pdf.addImage(
@@ -194,8 +194,8 @@ function buildPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: str
 }
 
 /** Build and save. */
-function canvasToPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: string) {
-  buildPdf(JsPdf, canvas, filename).save(filename);
+function canvasToPdf(JsPdf: Libs["JsPdf"], canvas: HTMLCanvasElement, filename: string, single = false) {
+  buildPdf(JsPdf, canvas, filename, single).save(filename);
 }
 
 export type PdfExportOptions = {
@@ -203,6 +203,8 @@ export type PdfExportOptions = {
   widthPx?: number;
   /** Extra pixel ratio for sharper output. */
   scale?: number;
+  /** Squeeze the whole document onto one A4 sheet, even if it runs slightly long. */
+  single?: boolean;
 };
 
 /** Render a DOM node to a white A4 canvas at print-friendly scale. */
@@ -246,7 +248,7 @@ export async function downloadElementAsPdf(el: HTMLElement, filename: string, op
   const { JsPdf } = await ensureLibs();
   const canvas = await elementToCanvas(el, opts);
   const name = /\.pdf$/i.test(filename) ? filename : `${filename}.pdf`;
-  canvasToPdf(JsPdf, canvas, safeName(name));
+  canvasToPdf(JsPdf, canvas, safeName(name), !!opts.single);
 }
 
 /**
@@ -261,7 +263,7 @@ export async function openElementAsPdf(
   const { JsPdf } = await ensureLibs();
   const canvas = await elementToCanvas(el, opts);
   const name = /\.pdf$/i.test(filename) ? filename : `${filename}.pdf`;
-  const pdf = buildPdf(JsPdf, canvas, safeName(name));
+  const pdf = buildPdf(JsPdf, canvas, safeName(name), !!opts.single);
   const url = String(pdf.output("bloburl"));
   // Callers open a blank tab up front (popup blockers ignore an await), so we just point it here.
   const tab = opts.win ?? window.open(url, "_blank");

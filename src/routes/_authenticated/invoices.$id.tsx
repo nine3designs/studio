@@ -51,7 +51,7 @@ function InvoiceEditor() {
     setPdfBusy(true);
     try {
       const name = `${isQuote ? "Nine3-Quote" : "Nine3-Invoice"}-${v.number}`;
-      await downloadElementAsPdf(docRef.current, name, { widthPx: 820 });
+      await downloadElementAsPdf(docRef.current, name, { widthPx: 820, single: true });
       toast.success("PDF saved to your downloads");
     } catch (err) {
       console.error(err);
