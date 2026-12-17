@@ -294,7 +294,13 @@ body {
 @media (prefers-reduced-motion: reduce) { .load-orb::before, .load-orb, .portal-logo-load { animation: none; } }
 
 /* ---- Mobile overflow guards ---- */
-html, body { overflow-x: clip; }
+/* Root-level clipping is scoped to phones on purpose: Safari mis-resolves
+   percentage widths when the root element clips, which pushed the whole
+   desktop layout to the right. */
+@media (max-width: 767px) {
+  html, body { overflow-x: hidden; }
+}
+html, body { max-width: 100%; }
 .dash-wrap, .dash-wrap * { min-width: 0; }
 @media (max-width: 640px) {
   .dash-wrap { padding: 1rem !important; border-radius: 1.25rem !important; }
