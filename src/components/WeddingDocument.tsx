@@ -13,6 +13,8 @@ export type WeddingDocData = {
   tax_rate?: number | string | null;
   notes?: string | null;
   paid_at?: string | null;
+  deposit?: number | null;
+  deposit_paid?: boolean | null;
   client?: {
     name?: string | null;
     company?: string | null;
@@ -46,6 +48,10 @@ export function WeddingDocument({ doc, ref }: { doc: WeddingDocData; ref?: Ref<H
   const t = invoiceTotals(items, taxRate);
   const paid = !isQuote && doc.status === "paid";
   const balance = paid ? 0 : t.total;
+  const dep =
+    !isQuote && doc.deposit != null && Number(doc.deposit) > 0 && Math.abs(Number(doc.deposit) - t.total) > 0.005
+      ? Number(doc.deposit)
+      : null;
   const dateLabel = isQuote ? "DATE OF QUOTE:" : "DATE OF INVOICE:";
   const numLabel = isQuote ? "QUOTE NUMBER:" : "INVOICE NUMBER:";
 
@@ -151,7 +157,9 @@ export function WeddingDocument({ doc, ref }: { doc: WeddingDocData; ref?: Ref<H
           {row("TOTAL :", money(t.total))}
           {isQuote && row("DEPOSIT DUE (50%):", money(t.total / 2))}
           {isQuote && row("BALANCE ON COMPLETION:", money(t.total - t.total / 2))}
-          {!isQuote && row("BALANCE DUE:", money(balance))}
+          {dep !== null && row(doc.deposit_paid ? "DEPOSIT PAID (50%):" : "DEPOSIT DUE (50%):", money(dep))}
+          {dep !== null && row("BALANCE ON COMPLETION:", money(t.total - dep))}
+          {!isQuote && dep === null && row("BALANCE DUE:", money(balance))}
         </div>
 
         {/* sign off */}

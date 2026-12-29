@@ -48,6 +48,7 @@ function WeddingInvoiceEditor() {
   };
   const client =
     clients.find((c) => c.id === v.client_id) ?? (v.clients ? { name: v.clients.name } : null);
+  const prj = weddings.find((w) => w.id === v.project_id);
 
   async function persist(extra: Record<string, unknown> = {}) {
     const { id: rowId, client_id, project_id, number, issue_date, due_date, status, items: its, notes, tax_rate, paid_at } =
@@ -209,7 +210,10 @@ function WeddingInvoiceEditor() {
         </section>
 
         <div className="overflow-x-auto rounded-2xl border border-[#3B5C61] bg-[#1C3B40] p-3 sm:p-5">
-          <WeddingDocument ref={docRef} doc={{ ...v, items, client }} />
+          <WeddingDocument
+            ref={docRef}
+            doc={{ ...v, items, client, deposit: prj?.deposit_amount ?? null, deposit_paid: !!prj?.deposit_paid_on }}
+          />
         </div>
       </div>
     </div>
