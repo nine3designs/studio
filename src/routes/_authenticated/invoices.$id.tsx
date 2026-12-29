@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { InvoiceDocument } from "@/components/InvoiceDocument";
 import { logActivity, useRemove, useRows, useSave } from "@/lib/db";
-import type { LineItem } from "@/lib/format";
+import { money, type LineItem } from "@/lib/format";
 import { downloadElementAsPdf } from "@/lib/pdf";
 
 export const Route = createFileRoute("/_authenticated/invoices/$id")({
@@ -22,6 +22,8 @@ function InvoiceEditor() {
   const { id } = Route.useParams();
   const inv = (useRows("invoices", { eq: ["id", id] }).data ?? [])[0];
   const clients = useRows("clients", { order: "name", asc: true }).data ?? [];
+  const projects = useRows("projects", { select: "id, name, client_id, quote_amount, full_project_price" }).data ?? [];
+  const [picked, setPicked] = useState<string[]>([]);
   const save = useSave("invoices", "Invoice saved");
   const remove = useRemove("invoices");
   const navigate = useNavigate();
@@ -39,6 +41,23 @@ function InvoiceEditor() {
     const next = [...items]; next[i] = { ...(next[i] as LineItem), [k]: k === "description" ? val : Number(val) }; setV({ ...v, items: next });
   };
   const client = clients.find((c) => c.id === v.client_id);
+
+  // Bundle builder · tick 3 or more quoted projects and the 10% bundle discount is worked out for you
+  const basePrice = (p: { quote_amount?: number | string | null; full_project_price?: number | string | null }) =>
+    Number(p.full_project_price ?? p.quote_amount ?? 0);
+  const bundles = projects.filter((p) => p.client_id === v.client_id && basePrice(p) > 0);
+  const pickedRows = bundles.filter((p) => picked.includes(p.id));
+  const bundleSum = pickedRows.reduce((sum, p) => sum + basePrice(p), 0);
+  const bundleOn = pickedRows.length >= 3;
+  const bundleOff = bundleOn ? Math.round(bundleSum * 10) / 100 : 0;
+
+  function addBundle() {
+    if (pickedRows.length === 0) return;
+    const lines: LineItem[] = pickedRows.map((p) => ({ description: String(p.name), quantity: 1, rate: basePrice(p) }));
+    if (bundleOn) lines.push({ description: `Bundle discount (10% off ${pickedRows.length} items)`, quantity: 1, rate: -bundleOff });
+    setV({ ...v, items: lines });
+    toast.success(bundleOn ? `Bundle added · 10% off applied (${money(bundleOff)})` : "Items added to the invoice");
+  }
 
   async function persist(extra: Record<string, unknown> = {}) {
     const { id, client_id, number, issue_date, due_date, status, items, notes, tax_rate, paid_at, payment_option } = { ...v, ...extra };
@@ -116,6 +135,40 @@ function InvoiceEditor() {
               </div>
             ))}
             <Button size="sm" variant="outline" onClick={() => setV({ ...v, items: [...items, { description: "", quantity: 1, rate: 0 }] })}><Plus className="h-4 w-4" /> Add line</Button>
+          </div>
+          <div className="space-y-2 rounded-md border border-dashed p-3">
+            <Label>Bundle builder</Label>
+            {!v.client_id ? (
+              <p className="text-[11px] text-muted-foreground">Pick a client first, then tick their items here.</p>
+            ) : bundles.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground">No quoted projects for this client yet.</p>
+            ) : (
+              <>
+                <p className="text-[11px] text-muted-foreground">Tick 3 or more items and the 10% bundle discount is added for you.</p>
+                {bundles.map((p) => (
+                  <label key={p.id} className="flex cursor-pointer items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-primary"
+                      checked={picked.includes(p.id)}
+                      onChange={(e) => setPicked(e.target.checked ? [...picked, p.id] : picked.filter((x) => x !== p.id))}
+                    />
+                    <span className="flex-1">{p.name}</span>
+                    <span className="tabular-nums text-muted-foreground">{money(basePrice(p))}</span>
+                  </label>
+                ))}
+                <p className="text-xs text-muted-foreground">
+                  {pickedRows.length === 0
+                    ? "Nothing ticked yet."
+                    : bundleOn
+                      ? `Bundle price ${money(bundleSum - bundleOff)} · 10% off ${money(bundleOff)}`
+                      : `${pickedRows.length} ticked · tick ${3 - pickedRows.length} more for 10% off`}
+                </p>
+                <Button size="sm" variant="outline" disabled={pickedRows.length === 0} onClick={addBundle}>
+                  <Plus className="h-4 w-4" /> {bundleOn ? "Add bundle with 10% off" : "Add ticked items"}
+                </Button>
+              </>
+            )}
           </div>
           <div className="space-y-1.5"><Label>Notes / payment details</Label><Textarea value={v.notes ?? ""} onChange={(e) => setV({ ...v, notes: e.target.value })} /></div>
         </section>
