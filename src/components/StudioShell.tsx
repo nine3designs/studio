@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useRows } from "@/lib/db";
-import { LOGO_URL, LOGO_WORDMARK_LIGHT_URL } from "@/lib/format";
+import { LOGO_WORDMARK_LIGHT_URL } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -87,7 +87,7 @@ export const nav = [
   { to: "/templates", label: "Templates", icon: LayoutTemplate },
 ] as const;
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+function SignOutButton() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   async function signOut() {
@@ -96,6 +96,17 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
   }
+  return (
+    <button
+      onClick={signOut}
+      className="flex w-full items-center gap-3 rounded-sm border border-sidebar-accent px-3 py-2 text-left text-sm text-sidebar-foreground/80 transition-colors hover:text-sidebar-foreground"
+    >
+      <LogOut className="h-4 w-4 shrink-0" /> Sign out
+    </button>
+  );
+}
+
+function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <>
       <nav className="flex flex-col gap-1">
@@ -115,14 +126,11 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
       <Link
         to="/weddings"
         onClick={onNavigate}
-        className="mt-4 flex items-center gap-3.5 rounded-xl border border-sidebar-accent px-3.5 py-2.5 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+        className="mt-3 flex items-center gap-3.5 rounded-xl border border-sidebar-accent px-3.5 py-2.5 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
       >
         <Heart className="h-[18px] w-[18px] shrink-0" />
         <span className="truncate">Weddings portal</span>
       </Link>
-      <button onClick={signOut} className="mt-6 flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground">
-        <LogOut className="h-[18px] w-[18px] shrink-0" /> Sign out
-      </button>
     </>
   );
 }
@@ -162,23 +170,23 @@ export function StudioShell({ children }: { children: ReactNode }) {
               </SheetTitle>
             </SheetHeader>
             <div className="mt-2 px-2"><NavLinks onNavigate={() => setMenuOpen(false)} /></div>
-            <div className="mt-2 px-3"><StudioBell /></div>
+            <div className="mt-4 space-y-1.5 px-3"><StudioBell /><SignOutButton /></div>
           </SheetContent>
         </Sheet>
         </div>
       </div>
       {/* Desktop sidebar */}
-      <aside className="no-print hidden bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:block md:h-screen md:w-64 md:shrink-0">
-        <div className="p-6">
-          <img src={LOGO_URL} alt="Nine3 Designs" className="h-60" />
+      <aside className="no-print hidden bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:flex md:h-screen md:w-64 md:shrink-0 md:flex-col md:overflow-y-auto md:overscroll-contain">
+        <div className="px-6 pb-1 pt-6">
+          <img src={LOGO_WORDMARK_LIGHT_URL} alt="Nine3 Designs" className="h-11 w-auto max-w-full object-contain" />
           <p className="mt-3 font-script text-xs font-semibold uppercase tracking-[0.3em] text-sidebar-primary">Studio</p>
         </div>
-        <button onClick={() => setPaletteOpen(true)} className="mx-3 mb-2 flex w-[calc(100%-1.5rem)] items-center gap-3 rounded-sm border border-sidebar-accent px-3 py-2 text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent">
+        <button onClick={() => setPaletteOpen(true)} className="mx-3 mb-3 mt-4 flex w-[calc(100%-1.5rem)] items-center gap-3 rounded-sm border border-sidebar-accent px-3 py-2 text-sm text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent">
           <Search className="h-4 w-4" /> Search
           <kbd className="ml-auto rounded border border-sidebar-accent px-1.5 text-[10px]">⌘K</kbd>
         </button>
-        <div className="px-3 pb-3"><NavLinks /></div>
-        <div className="px-3 pb-3"><StudioBell /></div>
+        <div className="px-3 pb-4"><NavLinks /></div>
+        <div className="mt-auto space-y-1.5 px-3 pb-6 pt-4"><StudioBell /><SignOutButton /></div>
       </aside>
       <main className="studio-main min-w-0 flex-1 overflow-x-hidden px-4 pb-28 pt-4 md:px-10 md:py-8">
         {children}
