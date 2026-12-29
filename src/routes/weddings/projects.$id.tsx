@@ -56,6 +56,8 @@ function WeddingPage() {
   const billed = mine.filter((i) => !String(i.status).startsWith("quote")).reduce((s, i) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
   const paid = mine.filter((i) => i.status === "paid").reduce((s, i) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
   const quoted = mine.filter((i) => String(i.status).startsWith("quote")).reduce((s, i) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
+  const agreed = Number(p.quote_amount ?? p.budget ?? 0);
+  const dep = p.deposit_amount !== null && p.deposit_amount !== undefined && p.deposit_amount !== "" ? Number(p.deposit_amount) : agreed > 0 ? agreed / 2 : null;
   const n = daysTo(p.wedding_date);
   const couple = c?.name ?? String(p.name ?? "").split(" · ")[0];
 
@@ -77,6 +79,8 @@ function WeddingPage() {
         wedding_package: p.wedding_package || null,
         quote_amount: p.quote_amount === "" || p.quote_amount === null ? null : Number(p.quote_amount),
         budget: p.budget === "" || p.budget === null ? null : Number(p.budget),
+        deposit_amount: p.deposit_amount === "" || p.deposit_amount === undefined || p.deposit_amount === null ? null : Number(p.deposit_amount),
+        deposit_paid_on: p.deposit_paid_on || null,
         status: p.status,
         description: p.description || null,
       });
@@ -190,7 +194,21 @@ function WeddingPage() {
             </div>
             <div className={field}>
               <Label className={lbl}>Agreed price (£)</Label>
-              <Input className={sel} type="number" value={p.quote_amount ?? ""} onChange={(e) => setP({ ...p, quote_amount: e.target.value, budget: e.target.value })} />
+              <Input className={sel} type="number" value={p.quote_amount ?? ""} onChange={(e) => setP({ ...p, quote_amount: e.target.value, budget: e.target.value, deposit_amount: e.target.value === "" ? null : Number(e.target.value) / 2 })} />
+            </div>
+            <div className={field}>
+              <Label className={lbl}>Deposit due (50%)</Label>
+              <div className="flex gap-2">
+                <Input className={sel} type="number" step="0.01" value={p.deposit_amount ?? ""} onChange={(e) => setP({ ...p, deposit_amount: e.target.value === "" ? null : e.target.value })} />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0 rounded-md border-[#3B5C61] bg-transparent text-xs text-[#F1EDE4] hover:bg-white/10"
+                  onClick={() => setP({ ...p, deposit_paid_on: p.deposit_paid_on ? null : new Date().toISOString().slice(0, 10) })}
+                >
+                  {p.deposit_paid_on ? "Paid" : "Mark paid"}
+                </Button>
+              </div>
             </div>
           </div>
           <div className={`${field} mt-3`}>
@@ -220,9 +238,10 @@ function WeddingPage() {
 
         {/* money + paperwork */}
         <div className="space-y-6">
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
             {[
               ["Quoted", money(quoted || Number(p.quote_amount ?? p.budget ?? 0)), "#F1EDE4"],
+              ["Deposit 50%", dep !== null ? `${money(dep)}${p.deposit_paid_on ? " paid" : " due"}` : "—", p.deposit_paid_on ? "#8FD3A8" : "#D8B98A"],
               ["Invoiced", money(billed), "#F1EDE4"],
               ["Paid", money(paid), "#8FD3A8"],
               ["Outstanding", money(Math.max(0, billed - paid)), "#D8B98A"],

@@ -149,6 +149,8 @@ export function WeddingDocument({ doc, ref }: { doc: WeddingDocData; ref?: Ref<H
           {!isQuote && taxRate > 0 && row("SUBTOTAL", money(t.subtotal))}
           {!isQuote && taxRate > 0 && row(`VAT (${taxRate}%)`, money(t.tax))}
           {row("TOTAL :", money(t.total))}
+          {isQuote && row("DEPOSIT DUE (50%):", money(t.total / 2))}
+          {isQuote && row("BALANCE ON COMPLETION:", money(t.total - t.total / 2))}
           {!isQuote && row("BALANCE DUE:", money(balance))}
         </div>
 
