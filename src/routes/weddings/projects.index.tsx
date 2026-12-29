@@ -8,7 +8,7 @@ import { useRows, useSave } from "@/lib/db";
 import { fmtDate, invoiceTotals, money } from "@/lib/format";
 import { countdown, daysTo, useWeddingData } from "@/lib/weddings";
 
-export const Route = createFileRoute("/weddings/projects")({
+export const Route = createFileRoute("/weddings/projects/")({
   head: () => ({ meta: [{ title: "Weddings · Nine3 Weddings Studio" }] }),
   component: Weddings,
 });

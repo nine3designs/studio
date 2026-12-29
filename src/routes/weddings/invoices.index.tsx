@@ -8,7 +8,7 @@ import { useSave } from "@/lib/db";
 import { effectiveStatus, fmtDate, invoiceTotals, money } from "@/lib/format";
 import { nextWeddingNumber, useWeddingData } from "@/lib/weddings";
 
-export const Route = createFileRoute("/weddings/invoices")({
+export const Route = createFileRoute("/weddings/invoices/")({
   head: () => ({ meta: [{ title: "Invoices · Nine3 Weddings Studio" }] }),
   component: WeddingInvoices,
 });
