@@ -77,7 +77,6 @@ export const nav = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/clients", label: "Clients", icon: Users },
   { to: "/projects", label: "Projects", icon: FolderKanban },
-  { to: "/weddings", label: "Weddings", icon: Heart },
   { to: "/tasks", label: "Tasks", icon: CheckSquare },
   { to: "/invoices", label: "Invoices", icon: Receipt },
   { to: "/payments", label: "Monthly payments", icon: CalendarCheck },
@@ -113,6 +112,14 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
           </Link>
         ))}
       </nav>
+      <Link
+        to="/weddings"
+        onClick={onNavigate}
+        className="mt-4 flex items-center gap-3.5 rounded-xl border border-sidebar-accent px-3.5 py-2.5 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground"
+      >
+        <Heart className="h-[18px] w-[18px] shrink-0" />
+        <span className="truncate">Weddings portal</span>
+      </Link>
       <button onClick={signOut} className="mt-6 flex w-full items-center gap-3.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-sidebar-foreground/60 transition-colors hover:bg-sidebar-accent/60 hover:text-sidebar-foreground">
         <LogOut className="h-[18px] w-[18px] shrink-0" /> Sign out
       </button>

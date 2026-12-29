@@ -11,15 +11,21 @@ import {
 } from "@/components/ui/command";
 import { useRows } from "@/lib/db";
 import { nav } from "@/components/StudioShell";
+import { weddingOnlyIds } from "@/lib/weddings";
 
 export function CommandPalette({ open: controlled, onOpenChange }: { open?: boolean; onOpenChange?: (o: boolean) => void }) {
   const [internal, setInternal] = useState(false);
   const open = controlled ?? internal;
   const setOpen = (o: boolean) => { setInternal(o); onOpenChange?.(o); };
   const navigate = useNavigate();
-  const clients = useRows("clients", { order: "name", asc: true }).data ?? [];
-  const projects = useRows("projects", { select: "id, name, status" }).data ?? [];
-  const invoices = useRows("invoices", { select: "id, number, status" }).data ?? [];
+  const allClients = useRows("clients", { order: "name", asc: true }).data ?? [];
+  const allProjects = useRows("projects", { select: "id, name, status, kind, client_id" }).data ?? [];
+  const allInvoices = useRows("invoices", { select: "id, number, status, client_id, project_id" }).data ?? [];
+  // Nine3 Weddings keeps its own portal · no wedding rows in the studio search
+  const { clientIds: weddingClients, projectIds: weddingProjects } = weddingOnlyIds(allClients, allProjects);
+  const clients = allClients.filter((c) => !weddingClients.has(c.id));
+  const projects = allProjects.filter((p) => !weddingProjects.has(p.id));
+  const invoices = allInvoices.filter((i) => !weddingClients.has(i.client_id) && !weddingProjects.has(i.project_id));
 
   useEffect(() => {
     const down = (e: KeyboardEvent) => {

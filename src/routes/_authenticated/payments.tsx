@@ -3,6 +3,7 @@ import { CalendarClock, Check, FileText, PiggyBank, Receipt, TrendingUp, Triangl
 import { toast } from "sonner";
 import { Empty } from "@/components/common";
 import { useRows, useSave } from "@/lib/db";
+import { weddingOnlyIds } from "@/lib/weddings";
 import { money } from "@/lib/format";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -92,7 +93,10 @@ function CashChart({ rows }: { rows: { short: string; collected: number; schedul
 }
 
 function Payments() {
-  const clients = useRows("clients").data ?? [];
+  const all = useRows("clients").data ?? [];
+  // Nine3 Weddings is a separate set of books · no wedding couples in studio monthly payments
+  const { clientIds: weddingClients } = weddingOnlyIds(all, []);
+  const clients = all.filter((c) => !weddingClients.has(c.id));
   const save = useSave("clients");
   const sports = clients.filter((c: Any) => c.portal_type === "sports" && c.monthly_fee);
 

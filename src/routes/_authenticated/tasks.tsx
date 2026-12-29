@@ -4,6 +4,7 @@ import { AlertTriangle, CalendarClock, Check, CheckCircle2, Clock3, Columns3, Li
 import { Empty, FormDialog, IconStat, PageHeader, QuickForm } from "@/components/common";
 import { useRemove, useRows, useSave } from "@/lib/db";
 import { fmtDate } from "@/lib/format";
+import { weddingOnlyIds } from "@/lib/weddings";
 
 export const Route = createFileRoute("/_authenticated/tasks")({
   head: () => ({ meta: [{ title: "Tasks · Nine3 Studio" }] }),
@@ -24,9 +25,14 @@ const GREEN = "#7AD3A5";
 const pillBase = "inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition";
 
 function Tasks() {
-  const tasks = useRows("tasks", { select: "*, projects(name), clients(name)", order: "due_date", asc: true }).data ?? [];
-  const projects = useRows("projects").data ?? [];
-  const clients = useRows("clients", { order: "name", asc: true }).data ?? [];
+  const allTasks = useRows("tasks", { select: "*, projects(name), clients(name)", order: "due_date", asc: true }).data ?? [];
+  const allProjects = useRows("projects").data ?? [];
+  const allClients = useRows("clients", { order: "name", asc: true }).data ?? [];
+  // Wedding tasks live in the weddings portal only
+  const { clientIds: weddingClients, projectIds: weddingProjects } = weddingOnlyIds(allClients, allProjects);
+  const tasks = allTasks.filter((t) => !weddingClients.has(t.client_id) && !weddingProjects.has(t.project_id));
+  const projects = allProjects.filter((p) => !weddingProjects.has(p.id));
+  const clients = allClients.filter((c) => !weddingClients.has(c.id));
   const save = useSave("tasks");
   const remove = useRemove("tasks");
   const [view, setView] = useState<"list" | "board">("list");

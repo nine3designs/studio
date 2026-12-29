@@ -11,6 +11,7 @@ import { nav as allNav } from "@/components/StudioShell";
 import { logActivity, openFile, retryOnce, uploadFile, useRows, useSave } from "@/lib/db";
 import { studioSetGraphic, studioUploadUrl } from "@/lib/studio.functions";
 import { effectiveStatus, fmtDate, invoiceTotals, money, portalLinkFor } from "@/lib/format";
+import { weddingOnlyIds } from "@/lib/weddings";
 
 // Club kit colour helper: shifts a hex colour toward black (amt < 0) or white (amt > 0).
 function shade(hex: string, amt: number) {
@@ -75,10 +76,16 @@ function Stat({ label, value, icon: Icon, to, hint, tint = "#B7C2C4", className 
 }
 
 function Dashboard() {
-  const projects = useRows("projects", { select: "*, clients(name)" }).data ?? [];
-  const invoices = useRows("invoices").data ?? [];
-  const tasks = useRows("tasks", { select: "*, projects(name)", order: "due_date", asc: true }).data ?? [];
-  const clients = useRows("clients").data ?? [];
+  const allProjects = useRows("projects", { select: "*, clients(name)" }).data ?? [];
+  const allInvoices = useRows("invoices").data ?? [];
+  const allTasks = useRows("tasks", { select: "*, projects(name)", order: "due_date", asc: true }).data ?? [];
+  const allClients = useRows("clients").data ?? [];
+  // Nine3 Weddings has its own portal and its own totals · keep wedding rows out of the studio dashboard
+  const { clientIds: weddingClients, projectIds: weddingProjects } = weddingOnlyIds(allClients, allProjects);
+  const clients = allClients.filter((c) => !weddingClients.has(c.id));
+  const projects = allProjects.filter((p) => !weddingProjects.has(p.id));
+  const invoices = allInvoices.filter((i) => !weddingClients.has(i.client_id) && !weddingProjects.has(i.project_id));
+  const tasks = allTasks.filter((t) => !weddingClients.has(t.client_id) && !weddingProjects.has(t.project_id));
   const fixtures = useRows("sports_fixtures", { order: "match_date", asc: true }).data ?? [];
   const taskSave = useSave("tasks");
   const [tlTab, setTlTab] = useState("upcoming");

@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Empty, FormDialog, PageHeader, StatusBadge } from "@/components/common";
 import { logActivity, useRemove, useRows, useSave } from "@/lib/db";
 import { fmtDate, invoiceTotals, money, type LineItem } from "@/lib/format";
+import { weddingOnlyIds } from "@/lib/weddings";
 import { stripEmoji } from "@/components/DocumentSheet";
 
 export const Route = createFileRoute("/_authenticated/proposals")({
@@ -62,8 +63,12 @@ function TemplateLibrary() {
 }
 
 function Proposals() {
-  const rows = useRows("proposals", { select: "*, clients(name)" }).data ?? [];
-  const clients = useRows("clients", { order: "name", asc: true }).data ?? [];
+  const allRows = useRows("proposals", { select: "*, clients(name, brand)" }).data ?? [];
+  const allClients = useRows("clients", { order: "name", asc: true }).data ?? [];
+  // Wedding quotes and contracts stay in the weddings portal
+  const { clientIds: weddingClients } = weddingOnlyIds(allClients, []);
+  const rows = allRows.filter((r) => !weddingClients.has(r.client_id));
+  const clients = allClients.filter((c) => !weddingClients.has(c.id));
   const templates = (useRows("templates", { order: "name", asc: true }).data ?? []).filter((t) => t.kind === "proposal" || t.kind === "contract");
   const packages = (useRows("pricing_packages", { order: "price", asc: true }).data ?? []).filter((p) => p.active);
   const save = useSave("proposals", "Saved");

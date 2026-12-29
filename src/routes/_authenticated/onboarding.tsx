@@ -8,6 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { Empty, FormDialog, PageHeader } from "@/components/common";
 import { useRemove, useRows, useSave } from "@/lib/db";
+import { weddingOnlyIds } from "@/lib/weddings";
 
 export const Route = createFileRoute("/_authenticated/onboarding")({
   head: () => ({ meta: [{ title: "Onboarding · Nine3 Studio" }] }),
@@ -16,7 +17,10 @@ export const Route = createFileRoute("/_authenticated/onboarding")({
 
 function Onboarding() {
   const templates = useRows("templates", { eq: ["kind", "onboarding"], order: "name", asc: true }).data ?? [];
-  const clients = useRows("clients", { select: "id, name, status, onboarding_items(done)", order: "name", asc: true }).data ?? [];
+  const allClients = useRows("clients", { select: "id, name, status, brand, onboarding_items(done)", order: "name", asc: true }).data ?? [];
+  // Wedding couples are looked after in the weddings portal
+  const { clientIds: weddingClients } = weddingOnlyIds(allClients, []);
+  const clients = allClients.filter((c) => !weddingClients.has(c.id));
   const save = useSave("templates", "Template saved");
   const remove = useRemove("templates");
   const [editing, setEditing] = useState<{ id?: string; name: string; description: string; items: string } | null>(null);

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, FormDialog, PageHeader, QuickForm, StatusBadge } from "@/components/common";
 import { useRows, useSave } from "@/lib/db";
 import { portalLinkFor } from "@/lib/format";
+import { weddingOnlyIds } from "@/lib/weddings";
 
 export const Route = createFileRoute("/_authenticated/clients/")({
   head: () => ({ meta: [{ title: "Clients · Nine3 Studio" }] }),
@@ -35,7 +36,10 @@ const chipCls =
   "inline-flex items-center rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-[#F5F1E8]/65";
 
 function Clients() {
-  const clients = useRows("clients", { order: "name", asc: true }).data ?? [];
+  const all = useRows("clients", { order: "name", asc: true }).data ?? [];
+  // Nine3 Weddings couples live in their own portal, not in the studio client list
+  const { clientIds: weddingClients } = weddingOnlyIds(all, []);
+  const clients = all.filter((c) => !weddingClients.has(c.id));
   const save = useSave("clients", "Client added");
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("active");

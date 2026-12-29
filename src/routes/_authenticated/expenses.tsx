@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Empty, FormDialog, PageHeader, QuickForm, StatCard } from "@/components/common";
 import { openFile, uploadFile, useRemove, useRows, useSave } from "@/lib/db";
 import { fmtDate, money } from "@/lib/format";
+import { weddingOnlyIds } from "@/lib/weddings";
 
 export const Route = createFileRoute("/_authenticated/expenses")({
   head: () => ({ meta: [{ title: "Expenses · Nine3 Studio" }] }),
@@ -17,8 +18,12 @@ export const Route = createFileRoute("/_authenticated/expenses")({
 const CATEGORIES = ["General", "Software", "Stock & fonts", "Equipment", "Printing", "Travel", "Marketing", "Training"];
 
 function Expenses() {
-  const rows = useRows("expenses", { select: "*, projects(name)", order: "spent_on" }).data ?? [];
-  const projects = useRows("projects", { order: "name", asc: true }).data ?? [];
+  const allRows = useRows("expenses", { select: "*, projects(name, kind)", order: "spent_on" }).data ?? [];
+  const allProjects = useRows("projects", { order: "name", asc: true }).data ?? [];
+  // Wedding costs belong to the weddings portal, not the studio expense sheet
+  const { projectIds: weddingProjects } = weddingOnlyIds([], allProjects);
+  const rows = allRows.filter((r) => !weddingProjects.has(r.project_id));
+  const projects = allProjects.filter((p) => !weddingProjects.has(p.id));
   const save = useSave("expenses", "Expense saved");
   const remove = useRemove("expenses");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -9,6 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { Empty, FormDialog, PageHeader, QuickForm, StatusBadge } from "@/components/common";
 import { db, logActivity, useRemove, useRows, useSave } from "@/lib/db";
 import { fmtDate, money } from "@/lib/format";
+import { weddingOnlyIds } from "@/lib/weddings";
 
 export const Route = createFileRoute("/_authenticated/projects/")({
   head: () => ({ meta: [{ title: "Projects · Nine3 Studio" }] }),
@@ -17,8 +18,12 @@ export const Route = createFileRoute("/_authenticated/projects/")({
 
 function Projects() {
   const qc = useQueryClient();
-  const projects = useRows("projects", { select: "*, clients(name), milestones(*)", order: "position", asc: true }).data ?? [];
-  const clients = useRows("clients", { order: "name", asc: true }).data ?? [];
+  const allProjects = useRows("projects", { select: "*, clients(name, brand), milestones(*)", order: "position", asc: true }).data ?? [];
+  const allClients = useRows("clients", { order: "name", asc: true }).data ?? [];
+  // Nine3 Weddings projects are kept in the weddings portal, out of the studio lists and totals
+  const { clientIds: weddingClients, projectIds: weddingProjects } = weddingOnlyIds(allClients, allProjects);
+  const projects = allProjects.filter((p) => !weddingProjects.has(p.id));
+  const clients = allClients.filter((c) => !weddingClients.has(c.id));
   const templates = useRows("templates", { eq: ["kind", "project"], order: "name", asc: true }).data ?? [];
   const save = useSave("projects", "Project saved");
   const welcomeTpl = (useRows("templates", { eq: ["kind", "reference"], order: "name", asc: true }).data ?? []).find((t: Any) => t.name === "Welcome Guide");

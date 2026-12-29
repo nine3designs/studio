@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, PageHeader, StatCard, StatusBadge } from "@/components/common";
 import { useRows, useSave } from "@/lib/db";
 import { effectiveStatus, fmtDate, invoiceTotals, money, nextDocNumber } from "@/lib/format";
+import { WEDDING_BRAND } from "@/lib/weddings";
 
 export const Route = createFileRoute("/_authenticated/invoices/")({
   head: () => ({ meta: [{ title: "Invoices · Nine3 Studio" }] }),
@@ -12,7 +13,9 @@ export const Route = createFileRoute("/_authenticated/invoices/")({
 });
 
 function Invoices() {
-  const invoices = useRows("invoices", { select: "*, clients(name)", order: "issue_date" }).data ?? [];
+  const all = useRows("invoices", { select: "*, clients(name, brand)", order: "issue_date" }).data ?? [];
+  // Wedding paperwork is numbered N3W and lives in the weddings portal
+  const invoices = all.filter((i) => i.clients?.brand !== WEDDING_BRAND && !String(i.number ?? "").startsWith("N3W-"));
   const save = useSave("invoices");
   const navigate = useNavigate();
   const [filter, setFilter] = useState<"all" | "invoices" | "quotes" | "paid">("invoices");
