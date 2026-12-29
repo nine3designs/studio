@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useRemove, useRows, useSave } from "@/lib/db";
-import { effectiveStatus, fmtDate, invoiceTotals, money } from "@/lib/format";
+import { fmtDate, invoiceTotals, money } from "@/lib/format";
 import { countdown, daysTo, nextWeddingNumber, useWeddingData } from "@/lib/weddings";
 
 export const Route = createFileRoute("/weddings/projects/$id")({
@@ -67,7 +67,6 @@ function WeddingPage() {
           name: c.name,
           email: c.email || null,
           phone: c.phone || null,
-          portal_email: c.email || null,
         });
       }
       await saveProject.mutateAsync({
@@ -245,7 +244,6 @@ function WeddingPage() {
                   .slice()
                   .sort((a, b) => String(b.issue_date ?? "").localeCompare(String(a.issue_date ?? "")))
                   .map((i) => {
-                    const st = effectiveStatus(i);
                     return (
                       <Link
                         key={i.id}
