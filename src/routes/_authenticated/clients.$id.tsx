@@ -33,6 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Empty, FormDialog, PageHeader, StatusBadge } from "@/components/common";
 import { FX_SLOTS, normalizeGraphics } from "@/lib/graphics";
 import { db, logActivity, openFile, retryOnce, uploadFile, useRemove, useRows, useSave } from "@/lib/db";
+import { deleteClientCompletely } from "@/lib/deleteClient";
 import { supabase } from "@/integrations/supabase/client";
 import { studioSetGraphic, studioUploadUrl } from "@/lib/studio.functions";
 import { sendClientUpdateEmail } from "@/lib/notify.functions";
@@ -252,6 +253,22 @@ function HubActions({ client }: { client: any }) {
   const link = portalLinkFor(client);
   const [projOpen, setProjOpen] = useState(false);
   const create = useQuickDoc(client);
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [killing, setKilling] = useState(false);
+  async function killClient() {
+    if (!confirm(`Delete ${client.name}? This removes their portal, projects, quotes, invoices, contracts and files. It can't be undone.`)) return;
+    setKilling(true);
+    try {
+      await deleteClientCompletely(client.id);
+      qc.invalidateQueries();
+      toast.success(`${client.name} deleted`);
+      navigate({ to: "/clients" });
+    } catch (err) {
+      toast.error((err as Error).message);
+      setKilling(false);
+    }
+  }
   return (
     <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
       <Button className="col-span-2 h-10 justify-center sm:col-auto sm:h-8" onClick={() => setProjOpen(true)}><Plus className="h-4 w-4" /> Add project</Button>
@@ -262,6 +279,16 @@ function HubActions({ client }: { client: any }) {
       </Button>
       <Button variant="outline" size="sm" className="col-span-2 h-10 justify-center sm:col-auto sm:h-8" asChild>
         <a href={link} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" /> Open portal</a>
+      </Button>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={killing}
+        title="Delete this client and their portal"
+        className="col-span-2 h-10 justify-center text-destructive hover:bg-destructive/10 sm:col-auto sm:h-8"
+        onClick={killClient}
+      >
+        <Trash2 className="h-4 w-4" /> {killing ? "Deleting…" : "Delete"}
       </Button>
       <NewProjectDialog client={client} open={projOpen} onOpenChange={setProjOpen} />
     </div>

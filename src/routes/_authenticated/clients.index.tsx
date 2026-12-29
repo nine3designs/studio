@@ -1,10 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowUpRight, Copy, Plus } from "lucide-react";
+import { ArrowUpRight, Copy, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Empty, FormDialog, PageHeader, QuickForm, StatusBadge } from "@/components/common";
 import { useRows, useSave } from "@/lib/db";
+import { deleteClientCompletely } from "@/lib/deleteClient";
 import { portalLinkFor } from "@/lib/format";
 import { weddingOnlyIds } from "@/lib/weddings";
 
@@ -43,8 +45,24 @@ function Clients() {
   const save = useSave("clients", "Client added");
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("active");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const qc = useQueryClient();
   const shown = clients.filter((c) => filter === "all" ? true : c.status === filter);
   const navigate = useNavigate();
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async function del(c: any) {
+    if (!confirm(`Delete ${c.name}? This removes their portal, projects, quotes, invoices, contracts and files. It can't be undone.`)) return;
+    setBusyId(c.id);
+    try {
+      await deleteClientCompletely(c.id);
+      qc.invalidateQueries();
+      toast.success(`${c.name} deleted`);
+    } catch (err) {
+      toast.error((err as Error).message);
+    }
+    setBusyId(null);
+  }
 
   return (
     <div>
@@ -93,6 +111,16 @@ function Clients() {
                     navigator.clipboard.writeText(c.access_method === "link" ? portalLinkFor(c) : `${window.location.origin}/portal`);
                     toast.success("Portal link copied");
                   }}><Copy className="h-3.5 w-3.5" /> Copy link</Button>
+                  <button
+                    type="button"
+                    disabled={busyId === c.id}
+                    aria-label={`Delete ${c.name}`}
+                    title="Delete client"
+                    className="rounded-lg p-1.5 text-[#F5F1E8]/35 transition hover:bg-[#E58A7B]/15 hover:text-[#E58A7B] disabled:opacity-40"
+                    onClick={() => del(c)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
             ))}
