@@ -23,6 +23,10 @@ function WeddingsOverview() {
     .filter((p) => p.wedding_date && (daysTo(p.wedding_date) ?? 0) >= 0 && p.status !== "completed")
     .sort((a, b) => String(a.wedding_date).localeCompare(String(b.wedding_date)));
   const next = upcoming[0];
+  // Everything still in the studio, dates first, so after-the-day work stays in view too
+  const onBooks = weddings
+    .filter((p) => p.status !== "completed")
+    .sort((a, b) => String(a.wedding_date ?? "9999").localeCompare(String(b.wedding_date ?? "9999")));
   const total = (pred: (s: string) => boolean) =>
     invoices.filter((i) => !effectiveStatus(i).startsWith("quote") && pred(effectiveStatus(i))).reduce((s, i) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
   const outstanding = invoices.filter((i) => ["sent", "overdue"].includes(effectiveStatus(i))).reduce((s, i) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
@@ -54,14 +58,14 @@ function WeddingsOverview() {
       <div className="grid gap-6 lg:grid-cols-2">
         <section>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-serif text-xl text-[#F1EDE4]">Up and coming</h2>
+            <h2 className="font-serif text-xl text-[#F1EDE4]">On the books</h2>
             <Link to="/weddings/projects" className="text-xs font-semibold text-[#D8B98A] underline-offset-4 hover:underline">All weddings</Link>
           </div>
-          {upcoming.length === 0 ? (
-            <Empty>No dates in the diary yet.</Empty>
+          {onBooks.length === 0 ? (
+            <Empty>No weddings on the books yet.</Empty>
           ) : (
             <div className="space-y-3">
-              {upcoming.slice(0, 5).map((p) => (
+              {onBooks.slice(0, 5).map((p) => (
                 <div key={p.id} className="flex items-center gap-3 rounded-2xl border border-[#3B5C61] bg-white/[0.05] p-4">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D8B98A]/15 text-[#D8B98A]">
                     <Heart className="h-4 w-4" />
@@ -72,7 +76,7 @@ function WeddingsOverview() {
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-semibold text-[#F1EDE4]">{fmtDate(p.wedding_date)}</p>
-                    <p className="text-xs text-[#8FD3A8]">{countdown(p.wedding_date)}</p>
+                    <p className="text-xs text-[#8FD3A8]">{(daysTo(p.wedding_date) ?? -1) >= 0 ? countdown(p.wedding_date) : "After the day"}</p>
                   </div>
                 </div>
               ))}
