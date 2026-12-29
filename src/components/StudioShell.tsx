@@ -2,7 +2,7 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  LayoutDashboard, Users, FolderKanban, CheckSquare, Receipt, Wallet, CalendarCheck, FileSignature, Tags, ClipboardList, LayoutTemplate, LogOut, Menu, Search, Bell, X,
+  LayoutDashboard, Users, FolderKanban, CheckSquare, Receipt, Wallet, CalendarCheck, FileSignature, Tags, ClipboardList, LayoutTemplate, Heart, LogOut, Menu, Search, Bell, X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useRows } from "@/lib/db";
@@ -77,6 +77,7 @@ export const nav = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/clients", label: "Clients", icon: Users },
   { to: "/projects", label: "Projects", icon: FolderKanban },
+  { to: "/weddings", label: "Weddings", icon: Heart },
   { to: "/tasks", label: "Tasks", icon: CheckSquare },
   { to: "/invoices", label: "Invoices", icon: Receipt },
   { to: "/payments", label: "Monthly payments", icon: CalendarCheck },
