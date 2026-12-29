@@ -40,12 +40,14 @@ export function WeddingsShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-[#1C3B40] text-[#F1EDE4]">
       <header className="sticky top-0 z-30 border-b border-[#3B5C61] bg-[#1C3B40]/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-          <div className="flex items-baseline gap-3">
-            <Link to="/weddings" className="font-serif text-lg tracking-tight text-[#F1EDE4] sm:text-xl">
-              Nine3 <span className="italic text-[#D8B98A]">Weddings</span>
-            </Link>
+          <Link to="/weddings" className="flex items-center gap-3">
+            <img
+              src="/branding/nine3-weddings-logo-light.png"
+              alt="Nine3 Weddings"
+              className="h-10 w-auto sm:h-12"
+            />
             <span className="hidden text-[10px] font-semibold uppercase tracking-[0.28em] text-[#F1EDE4]/50 sm:inline">Studio</span>
-          </div>
+          </Link>
           <div className="hidden items-center gap-1 md:flex">
             {weddingNav.map(({ to, label }) => (
               <Link

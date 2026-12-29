@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -20,6 +20,7 @@ function Enquiries() {
   const saveProject = useSave("projects");
   const saveEnquiry = useSave("enquiries");
   const removeEnquiry = useRemove("enquiries");
+  const navigate = useNavigate();
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<"open" | "all">("open");
 
@@ -61,6 +62,7 @@ function Enquiries() {
       });
       await saveEnquiry.mutateAsync({ id: e.id, status: "won", client_id: client.id, project_id: project.id });
       toast.success("Client and wedding created");
+      navigate({ to: "/weddings/projects/$id", params: { id: project.id } });
     } catch (err) {
       toast.error((err as Error).message);
     } finally {

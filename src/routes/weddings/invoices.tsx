@@ -68,7 +68,7 @@ function WeddingInvoices() {
         items: [{ description: "Wedding design services", quantity: 1, rate: 0 }],
       });
       setOpen(null);
-      navigate({ to: "/invoices/$id", params: { id: row.id } });
+      navigate({ to: "/weddings/invoices/$id", params: { id: row.id } });
     } catch (err) {
       toast.error((err as Error).message);
     }
@@ -153,7 +153,7 @@ function WeddingInvoices() {
                 return (
                   <tr key={i.id} className="border-t border-[#3B5C61]/70">
                     <td className="p-3">
-                      <Link to="/invoices/$id" params={{ id: i.id }} className="font-medium text-[#D8B98A] hover:underline">
+                      <Link to="/weddings/invoices/$id" params={{ id: i.id }} className="font-medium text-[#D8B98A] hover:underline">
                         {i.number}
                       </Link>
                     </td>

@@ -66,7 +66,12 @@ function WeddingsOverview() {
           ) : (
             <div className="space-y-3">
               {onBooks.slice(0, 5).map((p) => (
-                <div key={p.id} className="flex items-center gap-3 rounded-2xl border border-[#3B5C61] bg-white/[0.05] p-4">
+                <Link
+                  key={p.id}
+                  to="/weddings/projects/$id"
+                  params={{ id: p.id }}
+                  className="flex items-center gap-3 rounded-2xl border border-[#3B5C61] bg-white/[0.05] p-4 transition-colors hover:border-[#D8B98A]/45 hover:bg-white/[0.08]"
+                >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D8B98A]/15 text-[#D8B98A]">
                     <Heart className="h-4 w-4" />
                   </span>
@@ -78,7 +83,7 @@ function WeddingsOverview() {
                     <p className="text-sm font-semibold text-[#F1EDE4]">{fmtDate(p.wedding_date)}</p>
                     <p className="text-xs text-[#8FD3A8]">{(daysTo(p.wedding_date) ?? -1) >= 0 ? countdown(p.wedding_date) : "After the day"}</p>
                   </div>
-                </div>
+                </Link>
               ))}
             </div>
           )}

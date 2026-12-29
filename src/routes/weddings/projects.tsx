@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -98,7 +98,12 @@ function Weddings() {
             const paid = mine.filter((i) => i.status === "paid").reduce((s, i) => s + invoiceTotals(i.items, i.tax_rate).total, 0);
             const n = daysTo(p.wedding_date);
             return (
-              <div key={p.id} className="flex flex-col rounded-2xl border border-[#3B5C61] bg-white/[0.05] p-5">
+              <Link
+                key={p.id}
+                to="/weddings/projects/$id"
+                params={{ id: p.id }}
+                className="flex flex-col rounded-2xl border border-[#3B5C61] bg-white/[0.05] p-5 transition-colors hover:border-[#D8B98A]/50 hover:bg-white/[0.08]"
+              >
                 <p className="font-serif text-lg text-[#F1EDE4]">{p.clients?.name ?? p.name}</p>
                 <p className="mt-0.5 text-xs text-[#F1EDE4]/60">{p.wedding_venue || p.wedding_package || p.clients?.email || "Venue to confirm"}</p>
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-xs">
@@ -119,7 +124,7 @@ function Weddings() {
                     <p className="mt-1 font-serif text-sm text-[#8FD3A8]">{money(paid)}</p>
                   </div>
                 </div>
-              </div>
+              </Link>
             );
           })}
         </div>
